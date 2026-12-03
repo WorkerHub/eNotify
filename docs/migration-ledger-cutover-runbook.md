@@ -7,9 +7,9 @@
 ## 两条路径的关系（先读这一段）
 
 - **合并即自动部署**（`main` 推送触发 deploy）。部署完成、用户执行下文切换之前，生产库处于「旧代码已下线、新代码待过渡」状态：新代码对存量库走的是**就地过渡分支**（旧补丁集最后跑一遍 → 验形 → 打戳 `schema_v1`），所以即使有人先点了「检查并升级数据库」，也只会安全打戳完成过渡，不会损坏数据。
-- 本文的 §8 完整关口（导出 → 改名 → 新装 → 恢复导入 → 验收 → 重签 Key）是当初定下的**从严路径**：它给出的是一份「干净的新版全量结构（`schema_v1`–`schema_v4`）+ 官方恢复通道」的库，代价是需要重导入与重签 API Key。
+- 本文的 §8 完整关口（导出 → 改名 → 新装 → 恢复导入 → 验收 → 重签 Key）是当初定下的**从严路径**：它给出的是一份「干净的新版全量结构（`schema_v1`–`schema_v5`）+ 官方恢复通道」的库，代价是需要重导入与重签 API Key。
 - **二选一由用户在关口决定**：
-  - 选「就地过渡」：部署后点一次「检查并升级数据库」，核对账本出现 `schema_v1`；再点一次把 `schema_v2`–`schema_v4` 补齐（建出 waker 表与 Vikunja 集成表）即可收工，不动数据、不重签 Key；
+  - 选「就地过渡」：部署后点一次「检查并升级数据库」，核对账本出现 `schema_v1`；再点一次把 `schema_v2`–`schema_v5` 补齐（建出 waker 表、Vikunja 集成表与 pagerduty_config 列）即可收工，不动数据、不重签 Key；
   - 选「§8 完整切换」：按下面 0–7 步执行。
 
   两条路径最终都是「同一套业务表（含 `schema_v4` 新建的 `vikunja_integrations`）+ `_enotify_schema_migrations` 账本含 `schema_v1` 起的全部迁移」，结构一致；区别只在于数据是怎么进新表的（就地 vs 导出再导入）。
@@ -18,7 +18,7 @@
 
 ## 0. 前置检查（不改动任何东西）
 
-1. 确认已部署的版本包含本次改动：管理面板「检查并升级数据库」的返回里应带 `migrations` 字段（就地过渡会是 `[{"name":"schema_v1","status":"stamped"}]`，新装是 `schema_v1`–`schema_v4` 全部 `applied`，之后是 `skipped`）。
+1. 确认已部署的版本包含本次改动：管理面板「检查并升级数据库」的返回里应带 `migrations` 字段（就地过渡会是 `[{"name":"schema_v1","status":"stamped"}]`，新装是 `schema_v1`–`schema_v5` 全部 `applied`，之后是 `skipped`）。
 2. 记录切换前的基线数字（第 5 步要逐项对照）：
 
    ```bash
@@ -121,7 +121,7 @@ npx wrangler d1 execute <D1_NAME> --remote --command "CREATE UNIQUE INDEX IF NOT
 
 最后把第 1 小步挪开的账本表改回原名；然后重跑一次 setup 让它按当前真实结构决定打戳或跳过。
 
-## 3. 触发 setup，走新装路径生成全量结构（schema_v1–schema_v4）+ 账本
+## 3. 触发 setup，走新装路径生成全量结构（schema_v1–schema_v5）+ 账本
 
 管理面板「检查并升级数据库」，或：
 
@@ -129,14 +129,14 @@ npx wrangler d1 execute <D1_NAME> --remote --command "CREATE UNIQUE INDEX IF NOT
 curl -X POST https://<你的域名>/api/setup -H "X-Setup-Secret: <SETUP_SECRET>"
 ```
 
-**核对**：返回 `{"success":true,"effectivePrefix":"enotify_","migrations":[{"name":"schema_v1","status":"applied"},{"name":"schema_v2","status":"applied"},{"name":"schema_v3","status":"applied"},{"name":"schema_v4","status":"applied"}]}`（此路径**不应**出现 `alreadyInitialized`）；
+**核对**：返回 `{"success":true,"effectivePrefix":"enotify_","migrations":[{"name":"schema_v1","status":"applied"},{"name":"schema_v2","status":"applied"},{"name":"schema_v3","status":"applied"},{"name":"schema_v4","status":"applied"},{"name":"schema_v5","status":"applied"}]}`（此路径**不应**出现 `alreadyInitialized`）；
 
 ```bash
 npx wrangler d1 execute <D1_NAME> --remote --command \
   "SELECT name FROM _enotify_schema_migrations"
 ```
 
-应有 `schema_v1`、`schema_v2`、`schema_v3`、`schema_v4` 四行。同一条查询里的 `SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'enotify_%'` 会同时列出第 2 步改名留下的 `enotify_*_bak_<YYYYMMDD>`；排除这些备份表后应正好是 10 张：7 张核心业务表 + `waker_executions` + `scheduler_tick_claims` + `vikunja_integrations`。
+应有 `schema_v1`、`schema_v2`、`schema_v3`、`schema_v4`、`schema_v5` 五行。同一条查询里的 `SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'enotify_%'` 会同时列出第 2 步改名留下的 `enotify_*_bak_<YYYYMMDD>`；排除这些备份表后应正好是 10 张：7 张核心业务表 + `waker_executions` + `scheduler_tick_claims` + `vikunja_integrations`。
 
 再确认活表带回了全部具名索引。5 个核心二级索引：
 
@@ -156,7 +156,7 @@ npx wrangler d1 execute <D1_NAME> --remote --command \
 
 结果里必须有 `name = idx_enotify_vikunja_integrations_hook_token` 且 `unique = 1` 的一行。
 
-**如果索引缺失**（例如第 2 步漏做了释放）：重跑 setup 不会补救——`schema_v1`–`schema_v4` 已记入账本，返回全是 `skipped`，DDL 不会再执行。请在**活表**上直接重建；SQLite 的索引名是全库唯一的，若规范名仍被备份表占用，必须先释放，建完再把备份表的索引补回：
+**如果索引缺失**（例如第 2 步漏做了释放）：重跑 setup 不会补救——`schema_v1`–`schema_v5` 已记入账本，返回全是 `skipped`，DDL 不会再执行。请在**活表**上直接重建；SQLite 的索引名是全库唯一的，若规范名仍被备份表占用，必须先释放，建完再把备份表的索引补回：
 
 ```bash
 npx wrangler d1 execute <D1_NAME> --remote --command "DROP INDEX IF EXISTS idx_enotify_vikunja_integrations_hook_token"
@@ -216,8 +216,8 @@ npx wrangler d1 execute <D1_NAME> --remote --command "DROP TABLE enotify_users"
      "SELECT name, applied_at FROM _enotify_schema_migrations"
    ```
 
-   应有且仅有 `schema_v1`、`schema_v2`、`schema_v3`、`schema_v4` 四行。
-5. 再次点「检查并升级数据库」应返回四条 `skipped`（`schema_v1`–`schema_v4`，幂等、无副作用）。
+   应有且仅有 `schema_v1`、`schema_v2`、`schema_v3`、`schema_v4`、`schema_v5` 五行。
+5. 再次点「检查并升级数据库」应返回五条 `skipped`（`schema_v1`–`schema_v5`，幂等、无副作用）。
 
 **任一项不过**：立即执行第 3 步的回滚，把备份表族改回原名，回到切换前状态，并把失败项记入交付评论。
 
@@ -241,6 +241,15 @@ npx wrangler d1 execute <D1_NAME> --remote --command "DROP TABLE enotify_users"
 - 返回 `migrations:[{"name":"schema_v1","status":"stamped"}]`；
 - 旧补丁集最后跑一遍（补齐历史增量、清理退役渠道 ID），验形通过后写入账本一条 `schema_v1`；
 - 数据原地不动，无需重签 API Key；
-- 打戳只记录 `schema_v1`；再点一次会把 `schema_v2`–`schema_v4` 补上（建出 waker 表与 Vikunja 集成表），返回里是它们的 `applied`，之后再点返回全部 `skipped`。
+- 打戳只记录 `schema_v1`；再点一次会把 `schema_v2`–`schema_v5` 补上（建出 waker 表、Vikunja 集成表与 pagerduty_config 列），返回里是它们的 `applied`，之后再点返回全部 `skipped`。
 
 若验形失败，setup 返回 `SCHEMA_VERIFY_FAILED` 并列出缺失的表/列，**账本不会被打戳**；按错误提示修复后重试即可，旧补丁产生的增量都是幂等的、无害的。
+
+> ⚠️ **`schema_v5` 的 `ADD COLUMN` 与 `schema_v2` 的 `trigger_source` 一样不是幂等的**（SQLite 无 `ADD COLUMN IF NOT EXISTS`）。正常路径由账本保证只执行一次；但若出现「ALTER 成功、账本 INSERT 未落账」的崩溃窗口，或你用 `worker/src/db/schema.sql` 手工造过含 `pagerduty_config` 列的库，后续 setup 会反复报 `Migration "schema_v5" failed: duplicate column name: pagerduty_config`。恢复步骤：先确认列已存在（`PRAGMA table_info(enotify_notification_configs)` 里有 `pagerduty_config`），再手工补账：
+
+   ```bash
+   npx wrangler d1 execute <D1_NAME> --remote --command \
+     "INSERT INTO _enotify_schema_migrations(name) VALUES ('schema_v5')"
+   ```
+
+   之后重跑 setup 会看到 `schema_v5: skipped` 并恢复通过。

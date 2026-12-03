@@ -479,3 +479,61 @@ describe("GET/PUT /api/me/notifications — wechatbot webhook masking", () => {
     });
   });
 });
+
+describe("GET/PUT /api/me/notifications — pagerduty routing_key masking", () => {
+  let db: ConfigDB;
+  let app: Hono;
+  let env: Record<string, unknown>;
+  let token: string;
+
+  beforeEach(async () => {
+    db = new ConfigDB();
+    app = makeApp();
+    env = await makeLoggedInEnv(db);
+    token = await makeToken("user", { sub: "user-1", sid: "session-1" });
+  });
+
+  it("masks routing_key on read and reports the channel as configured", async () => {
+    db.rows.set("user-1", {
+      user_id: "user-1",
+      enabled_channels: JSON.stringify(["pagerduty"]),
+      notification_hours: JSON.stringify([]),
+      pagerduty_config: JSON.stringify({ routing_key: "secret-routing-key" }),
+      updated_at: new Date().toISOString(),
+    });
+
+    const got = await request(app, env, "/api/me/notifications", {
+      headers: cookieHeader(token),
+    });
+    expect(got.status).toBe(200);
+    expect(got.body.pagerduty_config).toEqual({
+      routing_key: "••••••",
+    });
+    expect(got.body.pagerduty_configured).toBe(true);
+  });
+
+  it("keeps the stored routing_key when the mask is sent back", async () => {
+    db.rows.set("user-1", {
+      user_id: "user-1",
+      enabled_channels: JSON.stringify(["pagerduty"]),
+      notification_hours: JSON.stringify([]),
+      pagerduty_config: JSON.stringify({ routing_key: "secret-routing-key" }),
+      updated_at: new Date().toISOString(),
+    });
+
+    const got = await request(app, env, "/api/me/notifications", {
+      headers: cookieHeader(token),
+    });
+    const put = await request(app, env, "/api/me/notifications", {
+      method: "PUT",
+      headers: { ...cookieHeader(token), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pagerduty_config: got.body.pagerduty_config,
+      }),
+    });
+    expect(put.status).toBe(200);
+    expect(
+      JSON.parse(db.rows.get("user-1")?.pagerduty_config ?? "{}").routing_key,
+    ).toBe("secret-routing-key");
+  });
+});

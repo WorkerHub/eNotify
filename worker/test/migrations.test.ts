@@ -785,7 +785,9 @@ describe("notification_configs pagerduty_config migration (schema_v5)", () => {
     });
     expect(
       d1.db
-        .prepare(`SELECT * FROM ${PREFIX}notification_configs WHERE user_id = ?`)
+        .prepare(
+          `SELECT * FROM ${PREFIX}notification_configs WHERE user_id = ?`,
+        )
         .get("u1"),
     ).toEqual(row);
   });

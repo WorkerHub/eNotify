@@ -1,5 +1,11 @@
 -- enotify database schema
 -- All table names use {prefix} placeholder, replaced at runtime
+--
+-- This file is a snapshot of the CREATE TABLE shape, used by tests to seed a
+-- database. The migration ledger (worker/src/lib/migrations.ts) is the runtime
+-- source of truth. Incremental ALTER columns added by migrations (for example
+-- schema_v2 trigger_source) are not repeated here, and schema_v5
+-- pagerduty_config is appended at the end to mirror how ALTER TABLE adds it.
 
 CREATE TABLE IF NOT EXISTS {prefix}users (
   id            TEXT PRIMARY KEY,
@@ -88,9 +94,9 @@ CREATE TABLE IF NOT EXISTS {prefix}notification_configs (
   slack_config      TEXT NOT NULL DEFAULT '{}',
   feishu_config     TEXT NOT NULL DEFAULT '{}',
   discord_config    TEXT NOT NULL DEFAULT '{}',
-  pagerduty_config  TEXT NOT NULL DEFAULT '{}',
   notification_hours TEXT NOT NULL DEFAULT '[]',
-  updated_at        TEXT NOT NULL
+  updated_at        TEXT NOT NULL,
+  pagerduty_config  TEXT NOT NULL DEFAULT '{}'
 );
 
 CREATE TABLE IF NOT EXISTS {prefix}system_settings (
