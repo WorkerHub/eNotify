@@ -21,7 +21,7 @@ A smart notification management system that helps you track expiry dates and exp
 - **Auto-renewal** — Expired subscriptions are automatically renewed with payment history recorded
 - **Payment History** — Record every payment, multi-currency with real-time exchange rates
 - **Dashboard** — Monthly/yearly expense stats, expiry alerts, category analysis
-- **8 Notification Channels** — Telegram, Webhook, WeChat Work, Email, Bark, Slack, Feishu, Discord
+- **9 Notification Channels** — Telegram, Webhook, WeChat Work, Email, Bark, Slack, Feishu, Discord, PagerDuty
 - **Channel Management** — Dedicated page to enable and configure notification channels
 - **Per-Item Channel Selection** — Each notification item can select multiple channels; if unset, only the default channel is used
 - **Scheduled Reminders** — Hourly auto-check with global notification hours and per-item override
@@ -180,7 +180,7 @@ curl -X DELETE https://your-worker.workers.dev/api/me/api-keys/<id> -H "Cookie: 
 
 A self-hosted [Vikunja](https://vikunja.io) instance can push task reminders and overdue events to eNotify, which fans them out through the user's default channel (the same default-channel semantics as `POST /api/notify`). Every delivery is recorded in the notification history with the source `vikunja`.
 
-**Apply the migration after upgrading.** The feature depends on the `{prefix}vikunja_integrations` table created by `schema_v4`: after deploying, an admin runs "Check and upgrade database" once (or `POST /api/setup` / `POST /api/admin/setup`) so the migration reaches `schema_v4`. A legacy database that the in-place transition only stamped with `schema_v1` needs one more run to apply `schema_v2`–`schema_v4`.
+**Apply the migration after upgrading.** The feature depends on the `{prefix}vikunja_integrations` table created by `schema_v4`: after deploying, an admin runs "Check and upgrade database" once (or `POST /api/setup` / `POST /api/admin/setup`) so the migration reaches the latest (currently `schema_v5`). A legacy database that the in-place transition only stamped with `schema_v1` needs one more run to apply `schema_v2`–`schema_v5`.
 
 **Prerequisite: enable webhooks on the Vikunja server.** The feature is controlled by the `webhooks.enabled` config option (enabled by default); if it was turned off, set `webhooks.enabled: true` in `config.yml` (or `VIKUNJA_WEBHOOKS_ENABLED=true`) and restart, then Vikunja shows the Webhooks section under the account settings. Each user creates one webhook there with the URL and secret generated below.
 

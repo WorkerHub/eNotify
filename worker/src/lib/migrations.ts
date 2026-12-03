@@ -193,6 +193,14 @@ const SCHEMA_V4 = `CREATE TABLE IF NOT EXISTS {prefix}vikunja_integrations (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_{prefix}vikunja_integrations_hook_token
   ON {prefix}vikunja_integrations(hook_token)`;
 
+/**
+ * schema_v5 — PagerDuty notification channel. The per-user config column is
+ * added by `ALTER TABLE` because existing databases already have the
+ * notification_configs table; new installs get the same column via this
+ * migration after schema_v1 creates the table.
+ */
+const SCHEMA_V5 = `ALTER TABLE {prefix}notification_configs ADD COLUMN pagerduty_config TEXT NOT NULL DEFAULT '{}'`;
+
 export function getMigrations(prefix: string): Migration[] {
   return [
     {
@@ -210,6 +218,10 @@ export function getMigrations(prefix: string): Migration[] {
     {
       name: "schema_v4",
       sql: SCHEMA_V4.replace(/\{prefix\}/g, prefix),
+    },
+    {
+      name: "schema_v5",
+      sql: SCHEMA_V5.replace(/\{prefix\}/g, prefix),
     },
   ];
 }

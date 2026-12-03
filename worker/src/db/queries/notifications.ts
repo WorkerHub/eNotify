@@ -39,6 +39,7 @@ export async function upsertNotificationConfig(
     "slack_config",
     "feishu_config",
     "discord_config",
+    "pagerduty_config",
     "notification_hours",
   ];
 

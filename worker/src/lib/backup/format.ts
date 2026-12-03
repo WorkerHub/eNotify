@@ -106,6 +106,7 @@ export const BACKUP_TABLES: readonly TableSpec[] = [
       "slack_config",
       "feishu_config",
       "discord_config",
+      "pagerduty_config",
       "notification_hours",
     ],
     userColumn: "user_id",
