@@ -21,7 +21,7 @@
 - **自动续费** — 过期订阅自动续期并记录支付历史
 - **支付历史** — 记录每笔支付，支持多币种与实时汇率转换
 - **仪表盘** — 月度/年度支出统计、到期预警、分类分析
-- **8 个通知渠道** — Telegram、Webhook、企业微信、邮件、Bark、Slack、飞书、Discord
+- **9 个通知渠道** — Telegram、Webhook、企业微信、邮件、Bark、Slack、飞书、Discord、PagerDuty
 - **渠道管理** — 独立页面统一管理通知渠道的启用与配置
 - **按项选择渠道** — 每个通知项可单独多选使用哪些渠道，未指定则只使用默认渠道
 - **定时提醒** — 每小时自动检查并发送到期提醒，支持全局时段配置和每项独立覆盖
@@ -185,7 +185,7 @@ curl -X DELETE https://your-worker.workers.dev/api/me/api-keys/<id> -H "Cookie: 
 
 用户自托管的 [Vikunja](https://vikunja.io) 可以把任务提醒与逾期事件推给 eNotify，由 eNotify 的默认渠道（与 `POST /api/notify` 相同的默认渠道语义）扇出；每次推送都会以来源 `vikunja` 记入通知历史。
 
-**升级后先应用迁移。** 本功能依赖 `schema_v4` 新建的 `{prefix}vikunja_integrations` 表：部署新版本后，管理员需在后台执行一次「检查并升级数据库」（或调用 `POST /api/setup` / `POST /api/admin/setup`）把迁移补到 `schema_v4`。就地过渡的存量库第一次只打戳 `schema_v1`，需要再点一次补齐 `schema_v2`–`schema_v4`。
+**升级后先应用迁移。** 本功能依赖 `schema_v4` 新建的 `{prefix}vikunja_integrations` 表：部署新版本后，管理员需在后台执行一次「检查并升级数据库」（或调用 `POST /api/setup` / `POST /api/admin/setup`）把迁移补到最新（当前为 `schema_v5`）。就地过渡的存量库第一次只打戳 `schema_v1`，需要再点一次补齐 `schema_v2`–`schema_v5`。
 
 **前置：在 Vikunja 服务端开启 webhooks。** 该功能由配置项 `webhooks.enabled` 控制（默认开启）；若实例已关闭，需在 `config.yml` 里设置 `webhooks.enabled: true`（或环境变量 `VIKUNJA_WEBHOOKS_ENABLED=true`）并重启服务，账户设置里才会出现 Webhooks 入口。每个用户在自己的 Vikunja「设置 → Webhooks」中新建 webhook，填入下面生成的地址与 secret。
 

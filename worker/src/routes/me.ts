@@ -320,6 +320,7 @@ meRoutes.get("/notifications", async (c) => {
           "webhook_url",
           "webhook",
           "secret",
+          "routing_key",
         ].some((s) => k.includes(s))
       ) {
         redacted[k] = v ? "••••••" : "";
@@ -411,6 +412,7 @@ meRoutes.put("/notifications", async (c) => {
         "webhook_url",
         "webhook",
         "secret",
+        "routing_key",
       ];
       for (const [k, v] of Object.entries(newConfig)) {
         if (secretFields.some((s) => k.includes(s)) && (!v || v === "••••••")) {

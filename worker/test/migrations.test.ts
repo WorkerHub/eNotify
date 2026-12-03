@@ -141,7 +141,7 @@ describe("notification_configs default_channel migration", () => {
         `SELECT * FROM ${PREFIX}notification_configs WHERE user_id = 'u1'`,
       )
       .get();
-    expect(after).toEqual(row);
+    expect(after).toEqual({ ...row, pagerduty_config: "{}" });
   });
 
   it("clears only retired default channels", async () => {
@@ -242,6 +242,7 @@ describe("notification_configs slack_config migration", () => {
         { name: "schema_v2", status: "applied" },
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
+        { name: "schema_v5", status: "applied" },
       ],
     });
 
@@ -251,6 +252,7 @@ describe("notification_configs slack_config migration", () => {
       { name: "schema_v2", status: "skipped" },
       { name: "schema_v3", status: "skipped" },
       { name: "schema_v4", status: "skipped" },
+      { name: "schema_v5", status: "skipped" },
     ]);
 
     const rows = d1.db
@@ -428,6 +430,7 @@ describe("retired channel cleanup migration", () => {
         { name: "schema_v2", status: "applied" },
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
+        { name: "schema_v5", status: "applied" },
       ],
     });
 
@@ -437,6 +440,7 @@ describe("retired channel cleanup migration", () => {
       { name: "schema_v2", status: "skipped" },
       { name: "schema_v3", status: "skipped" },
       { name: "schema_v4", status: "skipped" },
+      { name: "schema_v5", status: "skipped" },
     ]);
 
     expect(enabledChannelsOf(d1, "u1")).toBe('["telegram"]');
@@ -498,6 +502,7 @@ describe("fresh install schema", () => {
         { name: "schema_v2", status: "applied" },
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
+        { name: "schema_v5", status: "applied" },
       ],
     });
 
@@ -597,6 +602,7 @@ describe("vikunja_integrations migration (schema_v4)", () => {
         { name: "schema_v2", status: "applied" },
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
+        { name: "schema_v5", status: "applied" },
       ],
     });
 
@@ -655,6 +661,7 @@ describe("vikunja_integrations migration (schema_v4)", () => {
         { name: "schema_v2", status: "skipped" },
         { name: "schema_v3", status: "skipped" },
         { name: "schema_v4", status: "applied" },
+        { name: "schema_v5", status: "applied" },
       ],
     });
     expect(hasTable(d1, VIKUNJA_TABLE)).toBe(true);
@@ -692,6 +699,7 @@ describe("vikunja_integrations migration (schema_v4)", () => {
         { name: "schema_v2", status: "skipped" },
         { name: "schema_v3", status: "skipped" },
         { name: "schema_v4", status: "skipped" },
+        { name: "schema_v5", status: "skipped" },
       ],
     });
     expect(
@@ -708,5 +716,79 @@ describe("vikunja_integrations migration (schema_v4)", () => {
         enabled: 1,
       },
     ]);
+  });
+});
+
+// ─── PagerDuty channel (schema_v5) ───────────────────────────────────────────
+
+describe("notification_configs pagerduty_config migration (schema_v5)", () => {
+  it("adds pagerduty_config with a '{}' default and keeps existing data", async () => {
+    const d1 = new SqliteD1();
+    await applyMigrationsOnly(d1, [
+      "schema_v1",
+      "schema_v2",
+      "schema_v3",
+      "schema_v4",
+    ]);
+    seedVikunjaUserRow(d1, "u1");
+    d1.db
+      .prepare(
+        `INSERT INTO ${PREFIX}notification_configs
+           (user_id, enabled_channels, default_channel, updated_at)
+         VALUES ('u1', '["telegram"]', 'telegram', '2026-01-01T00:00:00.000Z')`,
+      )
+      .run();
+
+    const upgraded = await runSetup(makeEnv(d1));
+    expect(upgraded).toEqual({
+      success: true,
+      alreadyInitialized: true,
+      effectivePrefix: "en_",
+      migrations: [
+        { name: "schema_v1", status: "skipped" },
+        { name: "schema_v2", status: "skipped" },
+        { name: "schema_v3", status: "skipped" },
+        { name: "schema_v4", status: "skipped" },
+        { name: "schema_v5", status: "applied" },
+      ],
+    });
+
+    const columns = d1.db
+      .prepare(`PRAGMA table_info(${PREFIX}notification_configs)`)
+      .all() as ColumnInfo[];
+    const column = columns.find((c) => c.name === "pagerduty_config");
+    expect(column).toMatchObject({
+      type: "TEXT",
+      notnull: 1,
+      dflt_value: "'{}'",
+    });
+
+    const row = d1.db
+      .prepare(`SELECT * FROM ${PREFIX}notification_configs WHERE user_id = ?`)
+      .get("u1") as Record<string, unknown>;
+    expect(row.enabled_channels).toBe('["telegram"]');
+    expect(row.default_channel).toBe("telegram");
+    expect(row.pagerduty_config).toBe("{}");
+
+    const second = await runSetup(makeEnv(d1));
+    expect(second).toEqual({
+      success: true,
+      alreadyInitialized: true,
+      effectivePrefix: "en_",
+      migrations: [
+        { name: "schema_v1", status: "skipped" },
+        { name: "schema_v2", status: "skipped" },
+        { name: "schema_v3", status: "skipped" },
+        { name: "schema_v4", status: "skipped" },
+        { name: "schema_v5", status: "skipped" },
+      ],
+    });
+    expect(
+      d1.db
+        .prepare(
+          `SELECT * FROM ${PREFIX}notification_configs WHERE user_id = ?`,
+        )
+        .get("u1"),
+    ).toEqual(row);
   });
 });

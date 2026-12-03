@@ -240,6 +240,7 @@ describe("runSetup anti-silent-switch guard", () => {
         { name: "schema_v2", status: "applied" },
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
+        { name: "schema_v5", status: "applied" },
       ],
     });
 
@@ -269,6 +270,7 @@ describe("runSetup anti-silent-switch guard", () => {
         { name: "schema_v2", status: "applied" },
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
+        { name: "schema_v5", status: "applied" },
       ],
     });
 
@@ -318,6 +320,7 @@ describe("admin setup route surfaces prefix conflicts", () => {
         { name: "schema_v2", status: "applied" },
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
+        { name: "schema_v5", status: "applied" },
       ],
     });
   });
