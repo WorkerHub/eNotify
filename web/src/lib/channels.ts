@@ -7,6 +7,7 @@ export const CHANNELS = [
   { id: "slack", label: "Slack" },
   { id: "feishu", label: "Lark Bot" },
   { id: "discord", label: "Discord" },
+  { id: "pagerduty", label: "PagerDuty" },
 ] as const;
 
 /**

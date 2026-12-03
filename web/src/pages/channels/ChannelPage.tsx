@@ -211,6 +211,18 @@ const CHANNELS: ChannelDef[] = [
       },
     ],
   },
+  {
+    id: "pagerduty",
+    label: "PagerDuty",
+    fields: [
+      {
+        key: "routing_key",
+        label: "Routing Key",
+        type: "password",
+        placeholder: "Events API v2 Integration Key",
+      },
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
