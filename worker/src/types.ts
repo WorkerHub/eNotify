@@ -101,6 +101,7 @@ export interface NotificationConfig {
   slack_config: string;
   feishu_config: string;
   discord_config: string;
+  pagerduty_config: string;
   notification_hours: string;
   updated_at: string;
 }
@@ -179,4 +180,5 @@ export const VALID_CHANNELS: string[] = [
   "slack",
   "feishu",
   "discord",
+  "pagerduty",
 ];

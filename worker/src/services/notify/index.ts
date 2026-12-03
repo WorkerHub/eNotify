@@ -6,6 +6,7 @@ import { sendBark } from "./bark";
 import { sendSlack } from "./slack";
 import { sendFeishu } from "./feishu";
 import { sendDiscord } from "./discord";
+import { sendPagerDuty } from "./pagerduty";
 import { sendNotifyEmail } from "./email-notify";
 import type { Env } from "../../types";
 import { insertNotificationHistory } from "../../db/queries/notification-history";
@@ -48,6 +49,7 @@ const CHANNEL_SENDERS: Record<
   slack: sendSlack,
   feishu: sendFeishu,
   discord: sendDiscord,
+  pagerduty: sendPagerDuty,
 };
 
 const SEND_TIMEOUT_MS = 15000;

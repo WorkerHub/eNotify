@@ -88,6 +88,7 @@ CREATE TABLE IF NOT EXISTS {prefix}notification_configs (
   slack_config      TEXT NOT NULL DEFAULT '{}',
   feishu_config     TEXT NOT NULL DEFAULT '{}',
   discord_config    TEXT NOT NULL DEFAULT '{}',
+  pagerduty_config  TEXT NOT NULL DEFAULT '{}',
   notification_hours TEXT NOT NULL DEFAULT '[]',
   updated_at        TEXT NOT NULL
 );
