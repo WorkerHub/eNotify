@@ -21,7 +21,7 @@ A smart notification management system that helps you track expiry dates and exp
 - **Auto-renewal** — Expired subscriptions are automatically renewed with payment history recorded
 - **Payment History** — Record every payment, multi-currency with real-time exchange rates
 - **Dashboard** — Monthly/yearly expense stats, expiry alerts, category analysis
-- **9 Notification Channels** — Telegram, Webhook, WeChat Work, Email, Bark, Slack, Feishu, Discord, PagerDuty (PagerDuty is API-only in the first phase; the frontend channel picker is not wired up yet)
+- **9 Notification Channels** — Telegram, Webhook, WeChat Work, Email, Bark, Slack, Feishu, Discord, PagerDuty
 - **Channel Management** — Dedicated page to enable and configure notification channels
 - **Per-Item Channel Selection** — Each notification item can select multiple channels; if unset, only the default channel is used
 - **Scheduled Reminders** — Hourly auto-check with global notification hours and per-item override
