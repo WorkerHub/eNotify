@@ -389,6 +389,7 @@
     "feishu": "Lark Bot",
     "feishuHint": "支持国内版 Feishu Bot 和国际版 Lark Bot",
     "discord": "Discord",
+    "pagerduty": "PagerDuty",
     "botToken": "机器人令牌",
     "chatId": "聊天ID",
     "url": "URL",

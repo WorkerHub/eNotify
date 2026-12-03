@@ -389,6 +389,7 @@
     "feishu": "Lark Bot",
     "feishuHint": "Supports both Feishu Bot and Lark Bot",
     "discord": "Discord",
+    "pagerduty": "PagerDuty",
     "botToken": "Bot Token",
     "chatId": "Chat ID",
     "url": "URL",
