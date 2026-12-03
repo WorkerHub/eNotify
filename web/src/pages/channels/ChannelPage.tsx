@@ -220,6 +220,7 @@ const CHANNELS: ChannelDef[] = [
         label: "Routing Key",
         type: "password",
         placeholder: "Events API v2 Integration Key",
+        trim: true,
       },
     ],
   },
