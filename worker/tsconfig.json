@@ -4,8 +4,6 @@
     "target": "ES2022",
     "lib": ["ES2022"],
     "types": ["@cloudflare/workers-types"],
-    "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx",
     "paths": {
       "@/*": ["./src/*"]
     }

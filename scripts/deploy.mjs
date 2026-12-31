@@ -1,13 +1,29 @@
-import { execSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const version = JSON.parse(readFileSync("package.json", "utf8")).version;
-const path = "worker/wrangler.toml";
-const original = readFileSync(path, "utf8");
+const rootDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
+const pkgPath = path.join(rootDir, "package.json");
+const workerDir = path.join(rootDir, "worker");
+const wranglerPath = path.join(workerDir, "wrangler.toml");
 
-writeFileSync(path, original.replaceAll("__APP_VERSION__", `'${version}'`));
-try {
-  execSync("pnpm exec wrangler deploy", { cwd: "worker", stdio: "inherit" });
-} finally {
-  writeFileSync(path, original);
+const version = JSON.parse(readFileSync(pkgPath, "utf8")).version;
+const wranglerToml = readFileSync(wranglerPath, "utf8");
+
+const unresolved = wranglerToml.match(/[A-Z0-9_]+_PLACEHOLDER/g);
+if (unresolved) {
+  console.error(
+    `Cannot deploy: worker/wrangler.toml still contains placeholders (${[...new Set(unresolved)].join(", ")}). Replace them or deploy via GitHub Actions.`,
+  );
+  process.exit(1);
 }
+
+execFileSync(
+  "pnpm",
+  ["exec", "wrangler", "deploy", "--define", `APP_VERSION:'${version}'`],
+  { cwd: workerDir, stdio: "inherit" },
+);

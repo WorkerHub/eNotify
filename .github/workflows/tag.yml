@@ -26,6 +26,15 @@ jobs:
           fi
           echo "✅ Tag format is valid: $TAG"
 
+      - name: Verify PAT_TOKEN is configured
+        env:
+          PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          if [ -z "$PAT_TOKEN" ]; then
+            echo "❌ Error: PAT_TOKEN secret is not configured"
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
@@ -36,7 +45,7 @@ jobs:
       - name: Check if tag already exists
         run: |
           git fetch --tags
-          if git tag -l | grep -q "^${TAG}$"; then
+          if git tag -l | grep -Fxq "$TAG"; then
             echo "❌ Error: Tag '$TAG' already exists"
             echo "Existing tags:"
             git tag -l | tail -10

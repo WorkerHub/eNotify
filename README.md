@@ -66,20 +66,21 @@ npx wrangler kv namespace create ENOTIFY_KV
 
 在仓库的 Settings → Secrets and variables → Actions 中添加：
 
-| Secret                 | 说明                                              |
-| ---------------------- | ------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（需 Workers 和 D1 权限）     |
-| `JWT_SECRET`           | 任意 64 位随机字符串，例如 `openssl rand -hex 32` |
-| `SETUP_SECRET`         | 任意随机字符串，例如 `openssl rand -hex 16`       |
-| `WAKER_SIGNING_KEY`    | **必需**，waker 回调验签密钥——整点扫描的唯一调度入口（见「定时调度与 waker」） |
+| Secret                  | 说明                                                                 |
+| ----------------------- | -------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | Cloudflare API Token（需 Workers、D1 和 KV 权限）                    |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账户 ID                                                   |
+| `D1_DATABASE_ID`        | D1 数据库 ID                                                         |
+| `KV_NAMESPACE_ID`       | KV 命名空间 ID                                                       |
+| `JWT_SECRET`            | 任意 64 位随机字符串，例如 `openssl rand -hex 32`                    |
+| `SETUP_SECRET`          | 任意随机字符串，例如 `openssl rand -hex 16`                          |
+| `WAKER_SIGNING_KEY`     | **必需**，waker 回调验签密钥——整点扫描的唯一调度入口（见「定时调度与 waker」） |
 
 在 Settings → Secrets and variables → Actions → Variables 中添加：
 
 | Variable           | 说明                                                                                                                     |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `D1_DATABASE_NAME` | D1 数据库名称                                                                                                            |
-| `D1_DATABASE_ID`   | D1 数据库 ID                                                                                                             |
-| `KV_NAMESPACE_ID`  | KV 命名空间 ID                                                                                                           |
 | `TABLE_PREFIX`     | 数据库表前缀，三态：未设置/留空 → 默认 `enotify`（表名如 `enotify_users`）；设为 `none` → 无前缀；其他值（如 `eNotify`）→ 原样 |
 
 ### 3. 部署
@@ -230,7 +231,7 @@ curl -X POST https://your-worker.workers.dev/api/me/integrations/vikunja \
 
 ### Worker 环境变量
 
-`JWT_SECRET` 和 `SETUP_SECRET` 是 Secret，由 GitHub Actions 通过 `wrangler deploy --secrets-file` 上传；本地部署请先执行 `wrangler secret put JWT_SECRET`（`SETUP_SECRET` 同理）。`TABLE_PREFIX` 在 wrangler.toml 中注入。
+`JWT_SECRET`、`SETUP_SECRET` 和 `WAKER_SIGNING_KEY` 是 Secret，由 GitHub Actions 通过 `wrangler deploy --secrets-file` 上传；本地部署请先执行 `wrangler secret put JWT_SECRET`（`SETUP_SECRET`、`WAKER_SIGNING_KEY` 同理）。`TABLE_PREFIX` 在 wrangler.toml 中注入。
 
 `TABLE_PREFIX` 为三态语义（在 `worker/src/types.ts` 的 `getTablePrefix()` 中统一解析，全仓唯一解析点）：
 

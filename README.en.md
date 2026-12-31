@@ -66,20 +66,21 @@ npx wrangler kv namespace create ENOTIFY_KV
 
 In your repository Settings → Secrets and variables → Actions, add:
 
-| Secret                 | Description                                             |
-| ---------------------- | ------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token (needs Workers and D1 permissions) |
-| `JWT_SECRET`           | Any random 64-char string — e.g. `openssl rand -hex 32` |
-| `SETUP_SECRET`         | Any random string — e.g. `openssl rand -hex 16`         |
-| `WAKER_SIGNING_KEY`    | **Required** waker callback signing key — the only schedule entry for the hourly sweep (see "Waker Scheduling") |
+| Secret                  | Description                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | Cloudflare API Token (needs Workers, D1, and KV permissions)                                    |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID                                                                           |
+| `D1_DATABASE_ID`        | D1 database ID                                                                                  |
+| `KV_NAMESPACE_ID`       | KV namespace ID                                                                                 |
+| `JWT_SECRET`            | Any random 64-char string — e.g. `openssl rand -hex 32`                                         |
+| `SETUP_SECRET`          | Any random string — e.g. `openssl rand -hex 16`                                                 |
+| `WAKER_SIGNING_KEY`     | **Required** waker callback signing key — the only schedule entry for the hourly sweep (see "Waker Scheduling") |
 
 In Settings → Secrets and variables → Actions → Variables, add:
 
 | Variable           | Description                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------- |
 | `D1_DATABASE_NAME` | D1 database name                                                                                         |
-| `D1_DATABASE_ID`   | D1 database ID                                                                                           |
-| `KV_NAMESPACE_ID`  | KV namespace ID                                                                                          |
 | `TABLE_PREFIX`     | Table prefix, three states: unset/empty → default `enotify` (tables like `enotify_users`); `none` → no prefix; other values (e.g. `eNotify`) → verbatim |
 
 ### 3. Deploy
@@ -225,7 +226,7 @@ Each user has at most one integration (a second create returns 409). Management 
 
 ### Worker Environment Variables
 
-`JWT_SECRET` and `SETUP_SECRET` are Secrets, uploaded by GitHub Actions via `wrangler deploy --secrets-file`. For local deploys, run `wrangler secret put JWT_SECRET` (and `SETUP_SECRET`) first. `TABLE_PREFIX` is injected into wrangler.toml.
+`JWT_SECRET`, `SETUP_SECRET`, and `WAKER_SIGNING_KEY` are Secrets, uploaded by GitHub Actions via `wrangler deploy --secrets-file`. For local deploys, run `wrangler secret put JWT_SECRET` (and `SETUP_SECRET`, `WAKER_SIGNING_KEY`) first. `TABLE_PREFIX` is injected into wrangler.toml.
 
 `TABLE_PREFIX` has three-state semantics (resolved solely by the `getTablePrefix()` helper in `worker/src/types.ts`):
 

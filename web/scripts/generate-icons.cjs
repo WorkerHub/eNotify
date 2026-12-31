@@ -1,3 +1,5 @@
+// Offline icon generator — run manually when favicon.svg changes:
+//   node web/scripts/generate-icons.cjs (requires sharp installed temporarily)
 const sharp = require("sharp");
 const path = require("node:path");
 
@@ -5,7 +7,7 @@ const svgPath = path.resolve(__dirname, "../public/favicon.svg");
 const publicDir = path.resolve(__dirname, "../public");
 
 async function generate() {
-  const sizes = [180, 192, 512];
+  const sizes = [192, 512];
 
   for (const size of sizes) {
     const outputPath = path.join(publicDir, `icon-${size}x${size}.png`);

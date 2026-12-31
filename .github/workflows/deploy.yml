@@ -10,14 +10,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: ubuntu-latest
     env:
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
 
       - uses: pnpm/action-setup@v6
 
@@ -39,28 +45,61 @@ jobs:
           KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
           TABLE_PREFIX: ${{ vars.TABLE_PREFIX }}
         run: |
-          # Three-state TABLE_PREFIX resolution (must match runtime getTablePrefix):
-          # - vars unset or empty → inject "enotify" (default prefix)
-          # - vars "none" (reserved word) → inject "" (explicit no prefix)
-          # - anything else → inject verbatim
-          if [ -z "$TABLE_PREFIX" ]; then
-            RESOLVED_PREFIX="enotify"
-          elif [ "$TABLE_PREFIX" = "none" ]; then
-            RESOLVED_PREFIX=""
-          else
-            RESOLVED_PREFIX="$TABLE_PREFIX"
-          fi
-          export RESOLVED_PREFIX
+          node -e '
+            const fs = require("fs");
+            const required = [
+              "CLOUDFLARE_ACCOUNT_ID",
+              "D1_DATABASE_NAME",
+              "D1_DATABASE_ID",
+              "KV_NAMESPACE_ID",
+            ];
+            for (const name of required) {
+              const val = (process.env[name] || "").trim();
+              if (!val || val.endsWith("_PLACEHOLDER")) {
+                console.error(`Missing or placeholder required deploy config: ${name}`);
+                process.exit(1);
+              }
+            }
 
-          APP_VERSION="$(node -p "require('../package.json').version")" \
-          perl -pi -e '
-            s/CLOUDFLARE_ACCOUNT_ID_PLACEHOLDER/$ENV{CLOUDFLARE_ACCOUNT_ID}/g;
-            s/D1_DATABASE_NAME_PLACEHOLDER/$ENV{D1_DATABASE_NAME}/g;
-            s/D1_DATABASE_ID_PLACEHOLDER/$ENV{D1_DATABASE_ID}/g;
-            s/KV_NAMESPACE_ID_PLACEHOLDER/$ENV{KV_NAMESPACE_ID}/g;
-            s/TABLE_PREFIX_PLACEHOLDER/$ENV{RESOLVED_PREFIX}/g;
-            s/__APP_VERSION__/'\''$ENV{APP_VERSION}'\''/g;
-          ' wrangler.toml
+            // Three-state TABLE_PREFIX resolution (must match runtime getTablePrefix):
+            // - vars unset or empty → inject "enotify" (default prefix)
+            // - vars "none" (reserved word) → inject "" (explicit no prefix)
+            // - anything else → inject verbatim
+            const rawPrefix = (process.env.TABLE_PREFIX || "").trim();
+            const resolvedPrefix =
+              rawPrefix === ""
+                ? "enotify"
+                : rawPrefix === "none"
+                  ? ""
+                  : rawPrefix;
+            if (resolvedPrefix && !/^[a-zA-Z0-9_]+$/.test(resolvedPrefix)) {
+              console.error(`Invalid TABLE_PREFIX: ${resolvedPrefix}`);
+              process.exit(1);
+            }
+
+            const appVersion = JSON.parse(
+              fs.readFileSync("../package.json", "utf8"),
+            ).version;
+            const tomlString = (s) => JSON.stringify(s);
+
+            let toml = fs.readFileSync("wrangler.toml", "utf8");
+            const replacements = [
+              ['"CLOUDFLARE_ACCOUNT_ID_PLACEHOLDER"', tomlString(process.env.CLOUDFLARE_ACCOUNT_ID.trim())],
+              ['"D1_DATABASE_NAME_PLACEHOLDER"', tomlString(process.env.D1_DATABASE_NAME.trim())],
+              ['"D1_DATABASE_ID_PLACEHOLDER"', tomlString(process.env.D1_DATABASE_ID.trim())],
+              ['"KV_NAMESPACE_ID_PLACEHOLDER"', tomlString(process.env.KV_NAMESPACE_ID.trim())],
+              ['"TABLE_PREFIX_PLACEHOLDER"', tomlString(resolvedPrefix)],
+              ['"__APP_VERSION__"', tomlString(`\x27${appVersion}\x27`)],
+            ];
+            for (const [needle, value] of replacements) {
+              if (!toml.includes(needle)) {
+                console.error(`Expected placeholder ${needle} not found in wrangler.toml`);
+                process.exit(1);
+              }
+              toml = toml.replaceAll(needle, value);
+            }
+            fs.writeFileSync("wrangler.toml", toml);
+          '
 
       - name: Write secrets file
         working-directory: worker
@@ -71,9 +110,19 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
+            const jwtSecret = (process.env.JWT_SECRET || "").trim();
+            const setupSecret = (process.env.SETUP_SECRET || "").trim();
+            if (!jwtSecret || jwtSecret.length < 16 || jwtSecret.endsWith("_PLACEHOLDER")) {
+              console.error("JWT_SECRET must be configured (>= 16 chars, non-placeholder)");
+              process.exit(1);
+            }
+            if (!setupSecret || setupSecret.length < 8 || setupSecret.endsWith("_PLACEHOLDER")) {
+              console.error("SETUP_SECRET must be configured (>= 8 chars, non-placeholder)");
+              process.exit(1);
+            }
             const secrets = {
-              JWT_SECRET: process.env.JWT_SECRET,
-              SETUP_SECRET: process.env.SETUP_SECRET,
+              JWT_SECRET: jwtSecret,
+              SETUP_SECRET: setupSecret,
             };
 
             // Optional waker callback signing key — the only waker-related
