@@ -17,28 +17,35 @@ export function rateLimit(opts: {
       "unknown";
     const key = `rl:${opts.keyPrefix}:${id}`;
 
+    const now = Math.floor(Date.now() / 1000);
     const current = await c.env.KV.get(key);
-    const count = current ? Number.parseInt(current.split(":")[0], 10) : 0;
+
+    let count = 0;
+    let expiresAt = now + opts.window;
+    if (current) {
+      const parts = current.split(":");
+      const parsedCount = Number.parseInt(parts[0], 10);
+      const parsedExpiresAt =
+        parts.length >= 2 ? Number.parseInt(parts[1], 10) : Number.NaN;
+      if (
+        Number.isFinite(parsedCount) &&
+        Number.isFinite(parsedExpiresAt) &&
+        now < parsedExpiresAt
+      ) {
+        count = parsedCount;
+        expiresAt = parsedExpiresAt;
+      }
+    }
 
     if (count >= opts.max) {
       return c.json({ error: "Too many requests" }, 429);
     }
 
-    const now = Math.floor(Date.now() / 1000);
-    if (count === 0) {
-      const expiresAt = now + opts.window;
-      await c.env.KV.put(key, `1:${expiresAt}`, {
-        expirationTtl: Math.max(opts.window, 60),
-      });
-    } else {
-      const parts = (current || "").split(":");
-      const expiresAt =
-        parts.length >= 2 ? Number.parseInt(parts[1], 10) : now + opts.window;
-      const remainingTtl = Math.max(expiresAt - now, 60);
-      await c.env.KV.put(key, `${count + 1}:${expiresAt}`, {
-        expirationTtl: remainingTtl,
-      });
-    }
+    const nextCount = count + 1;
+    const remainingTtl = Math.max(expiresAt - now, 60);
+    await c.env.KV.put(key, `${nextCount}:${expiresAt}`, {
+      expirationTtl: remainingTtl,
+    });
     await next();
   };
 }

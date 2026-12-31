@@ -18,10 +18,15 @@ export async function sendBark(
     return { success: false, error: "Bark device key required" };
   }
 
-  const server = config.server || "https://api.day.app";
-  const url = `${server.replace(/\/$/, "")}/${config.device_key}`;
+  const deviceKey = config.device_key.trim();
+  if (!/^[A-Za-z0-9_-]+$/.test(deviceKey)) {
+    return { success: false, error: "Bark: invalid device key" };
+  }
 
-  const check = validateOutboundUrl(server, { allowPrivate: true });
+  const server = (config.server || "https://api.day.app").trim();
+  const url = `${server.replace(/\/+$/, "")}/${encodeURIComponent(deviceKey)}`;
+
+  const check = validateOutboundUrl(url);
   if (check.error) {
     return { success: false, error: `Bark: ${check.error}` };
   }

@@ -1,9 +1,13 @@
 import { connect } from "cloudflare:sockets";
+import { isPrivateHostname } from "./notify/safe-fetch";
 
 // Low-level SMTP transport shared by the system mail path (`services/email.ts`,
 // configured globally in the settings table) and the per-user Email
 // notification channel (`services/notify/email-notify.ts`). The caller decides
 // where host/port/credentials come from; this module only speaks SMTP.
+
+const MAX_RESPONSE_BYTES = 16_384;
+const HEADER_INJECTION_RE = /[\r\n<>]/;
 
 export interface SmtpTransportConfig {
   host: string;
@@ -26,17 +30,29 @@ export async function sendSmtpMessage(
   config: SmtpTransportConfig,
   message: SmtpMessage,
 ): Promise<{ success: boolean; error?: string }> {
-  const from = message.from || "noreply@example.com";
-  const fromName = (message.fromName || "eNotify").replace(/[\r\n]/g, "");
+  if (isPrivateHostname(config.host)) {
+    return {
+      success: false,
+      error: "SMTP error: private/internal hosts are not allowed",
+    };
+  }
+  const from = (message.from || "noreply@example.com").trim();
+  const to = message.to.trim();
+  if (HEADER_INJECTION_RE.test(from) || HEADER_INJECTION_RE.test(to)) {
+    return {
+      success: false,
+      error: "SMTP error: invalid envelope address",
+    };
+  }
+  const fromName = (message.fromName || "eNotify").replace(/[\r\n<>"]/g, "");
   const isImplicitTls = config.port === 465;
 
   const socket: any = connect({ hostname: config.host, port: config.port }, {
     secureTransport: isImplicitTls ? "on" : "starttls",
   } as any);
+  const session = new SmtpSession(socket);
 
   try {
-    const session = new SmtpSession(socket);
-
     await session.expect(220);
     await session.cmd("EHLO enotify");
     await session.expect(250);
@@ -57,7 +73,7 @@ export async function sendSmtpMessage(
     await session.sendMessage(
       from,
       fromName,
-      message.to,
+      to,
       message.subject,
       message.html,
     );
@@ -70,7 +86,7 @@ export async function sendSmtpMessage(
       error: `SMTP error: ${err instanceof Error ? err.message : String(err)}`,
     };
   } finally {
-    await socket.close().catch(() => {});
+    await session.close();
   }
 }
 
@@ -109,10 +125,14 @@ export class SmtpSession {
   async authLogin(user: string, pass: string): Promise<void> {
     await this.cmd("AUTH LOGIN");
     await this.expect(334);
-    await this.cmd(btoa(user));
+    await this.cmd(encodeUtf8Base64(user));
     await this.expect(334);
-    await this.cmd(btoa(pass));
+    await this.cmd(encodeUtf8Base64(pass));
     await this.expect(235);
+  }
+
+  async close(): Promise<void> {
+    await this.socket?.close?.().catch(() => {});
   }
 
   async sendMessage(
@@ -134,8 +154,12 @@ export class SmtpSession {
     const b64Body = wrapBase64(encodeUtf8Base64(html));
     const encodedSubject = `=?UTF-8?B?${encodeUtf8Base64(subject)}?=`;
 
+    const encodedFromName = /^[\x20-\x7e]*$/.test(fromName)
+      ? fromName
+      : `=?UTF-8?B?${encodeUtf8Base64(fromName)}?=`;
+
     const message =
-      `From: ${fromName} <${from}>\r\n` +
+      `From: ${encodedFromName} <${from}>\r\n` +
       `To: ${to}\r\n` +
       `Subject: ${encodedSubject}\r\n` +
       `Date: ${date}\r\n` +
@@ -170,10 +194,18 @@ export class SmtpSession {
 
   async readResponse(): Promise<{ code: number; message: string }> {
     const lines: string[] = [];
+    let totalBytes = 0;
     for (;;) {
       while (!this.buf.includes("\r\n")) {
         const { value, done } = await this.reader.read();
         if (done) throw new Error("SMTP: connection closed unexpectedly");
+        totalBytes += value?.byteLength ?? 0;
+        if (
+          totalBytes > MAX_RESPONSE_BYTES ||
+          this.buf.length > MAX_RESPONSE_BYTES
+        ) {
+          throw new Error("SMTP: response exceeded maximum allowed size");
+        }
         this.buf += this.dec.decode(value);
       }
 
@@ -186,8 +218,12 @@ export class SmtpSession {
       if (line.length <= 3 || line[3] === " ") {
         const code = Number.parseInt(line.slice(0, 3), 10);
         if (Number.isNaN(code))
-          throw new Error(`SMTP: invalid response line: ${line}`);
-        return { code, message: lines.map((l) => l.slice(4)).join("\n") };
+          throw new Error(`SMTP: invalid response line: ${line.slice(0, 120)}`);
+        const msg = lines
+          .map((l) => l.slice(4))
+          .join("\n")
+          .slice(0, 200);
+        return { code, message: msg };
       }
     }
   }

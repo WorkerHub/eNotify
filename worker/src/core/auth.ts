@@ -190,7 +190,7 @@ export async function verifyJWT(
     return null;
   }
 
-  if (typeof payload.exp === "number" && Date.now() / 1000 > payload.exp)
+  if (typeof payload.exp !== "number" || Date.now() / 1000 > payload.exp)
     return null;
 
   if (!payload.sub || !payload.role || !payload.jti || !payload.sid)

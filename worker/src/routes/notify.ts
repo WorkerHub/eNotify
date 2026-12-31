@@ -31,12 +31,30 @@ notifyRoutes.post("/", async (c) => {
     return c.json({ error: "No notification channels configured" }, 400);
   }
 
-  const body = await c.req.json<{
-    title?: string;
-    body?: string;
-    url?: string;
-    channels?: unknown;
-  }>();
+  const body = await c.req.json<Record<string, unknown>>();
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return c.json({ error: "Invalid request body" }, 400);
+  }
+  if (body.title !== undefined && typeof body.title !== "string") {
+    return c.json({ error: "title must be a string" }, 400);
+  }
+  if (body.body !== undefined && typeof body.body !== "string") {
+    return c.json({ error: "body must be a string" }, 400);
+  }
+  if (body.url !== undefined && typeof body.url !== "string") {
+    return c.json({ error: "url must be a string" }, 400);
+  }
+  if (typeof body.title === "string" && body.title.length > 500) {
+    return c.json({ error: "title too long (max 500 chars)" }, 400);
+  }
+  if (typeof body.body === "string" && body.body.length > 10000) {
+    return c.json({ error: "body too long (max 10000 chars)" }, 400);
+  }
+  if (typeof body.url === "string" && body.url !== "") {
+    if (body.url.length > 2048 || !/^https?:\/\//i.test(body.url)) {
+      return c.json({ error: "url must be a valid http(s) URL" }, 400);
+    }
+  }
 
   let channels: string[] | undefined;
   if (body.channels !== undefined) {
@@ -63,9 +81,9 @@ notifyRoutes.post("/", async (c) => {
   }
 
   const message: NotifyMessage = {
-    title: body.title || "Notification",
-    body: body.body || "",
-    url: body.url,
+    title: (body.title as string | undefined) || "Notification",
+    body: (body.body as string | undefined) || "",
+    url: (body.url as string | undefined) || undefined,
   };
 
   try {

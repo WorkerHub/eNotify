@@ -9,6 +9,13 @@ interface WebhookConfig {
   template?: string;
 }
 
+const ALLOWED_METHODS = new Set(["POST", "PUT", "PATCH", "GET"]);
+const FORBIDDEN_HEADERS = new Set(["host", "cookie"]);
+
+function escapeJsonStringContent(value: string): string {
+  return JSON.stringify(value).slice(1, -1);
+}
+
 export async function sendWebhook(
   configJson: string,
   message: NotifyMessage,
@@ -24,35 +31,64 @@ export async function sendWebhook(
     return { success: false, error: `Webhook: ${check.error}` };
   }
 
-  const method = config.method || "POST";
-  let headers: Record<string, string> = {};
+  const method = (config.method || "POST").toUpperCase();
+  if (!ALLOWED_METHODS.has(method)) {
+    return {
+      success: false,
+      error: `Webhook: unsupported HTTP method "${config.method}"`,
+    };
+  }
+
+  const headers: Record<string, string> = {};
   if (config.headers) {
     try {
-      headers = JSON.parse(config.headers);
+      const parsed: unknown = JSON.parse(config.headers);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        for (const [k, v] of Object.entries(parsed)) {
+          if (FORBIDDEN_HEADERS.has(k.toLowerCase())) continue;
+          if (typeof v === "string") headers[k] = v;
+        }
+      }
     } catch {
       /* ignore invalid headers */
     }
   }
-  headers["Content-Type"] = headers["Content-Type"] || "application/json";
 
-  let body: string;
-  if (config.template) {
-    body = config.template
-      .replace(/\{\{title\}\}/g, message.title)
-      .replace(/\{\{body\}\}/g, message.body)
-      .replace(/\{\{url\}\}/g, message.url || "");
-  } else {
-    body = JSON.stringify({
-      title: message.title,
-      body: message.body,
-      url: message.url,
-    });
+  const hasContentType = Object.keys(headers).some(
+    (k) => k.toLowerCase() === "content-type",
+  );
+  if (!hasContentType && method !== "GET") {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const contentType =
+    Object.entries(headers)
+      .find(([k]) => k.toLowerCase() === "content-type")?.[1]
+      .toLowerCase() ?? "";
+  const isJsonContent = contentType.includes("application/json");
+
+  let body: string | undefined;
+  if (method !== "GET") {
+    if (config.template) {
+      const encode = (val: string) =>
+        isJsonContent ? escapeJsonStringContent(val) : val;
+      body = config.template
+        .replace(/\{\{title\}\}/g, () => encode(message.title))
+        .replace(/\{\{body\}\}/g, () => encode(message.body))
+        .replace(/\{\{url\}\}/g, () => encode(message.url || ""));
+    } else {
+      body = JSON.stringify({
+        title: message.title,
+        body: message.body,
+        url: message.url,
+      });
+    }
   }
 
   const response = await fetch(config.url, {
     method,
     headers,
-    body,
+    ...(body !== undefined ? { body } : {}),
     redirect: "manual",
   });
 

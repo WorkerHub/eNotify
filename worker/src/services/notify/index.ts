@@ -123,51 +123,53 @@ export async function sendNotifications(
     targetChannels = [defaultChannel];
   }
 
-  const results: NotifyResult[] = [];
+  const results = await Promise.all(
+    targetChannels.map(async (channel): Promise<NotifyResult> => {
+      const sender = CHANNEL_SENDERS[channel];
+      if (!sender) {
+        if (context) {
+          await recordHistory(
+            context,
+            channel,
+            message.title,
+            message.body,
+            false,
+            "Unknown channel",
+          );
+        }
+        return { channel, success: false, error: "Unknown channel" };
+      }
 
-  for (const channel of targetChannels) {
-    const sender = CHANNEL_SENDERS[channel];
-    if (!sender) {
-      results.push({ channel, success: false, error: "Unknown channel" });
+      const configKey = `${channel}_config` as keyof NotificationConfig;
+      const channelConfig = (config[configKey] as string) || "{}";
+
+      let result: { success: boolean; error?: string };
+      try {
+        result = await withTimeout(
+          sender(channelConfig, message, env),
+          channel,
+        );
+      } catch (err) {
+        result = {
+          success: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+
       if (context) {
         await recordHistory(
           context,
           channel,
           message.title,
           message.body,
-          false,
-          "Unknown channel",
+          result.success,
+          result.error,
         );
       }
-      continue;
-    }
 
-    const configKey = `${channel}_config` as keyof NotificationConfig;
-    const channelConfig = (config[configKey] as string) || "{}";
-
-    let result: { success: boolean; error?: string };
-    try {
-      result = await withTimeout(sender(channelConfig, message, env), channel);
-    } catch (err) {
-      result = {
-        success: false,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
-
-    results.push({ channel, ...result });
-
-    if (context) {
-      await recordHistory(
-        context,
-        channel,
-        message.title,
-        message.body,
-        result.success,
-        result.error,
-      );
-    }
-  }
+      return { channel, ...result };
+    }),
+  );
 
   return results;
 }

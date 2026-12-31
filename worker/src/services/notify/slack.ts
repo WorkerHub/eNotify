@@ -6,6 +6,13 @@ interface SlackConfig {
   webhook_url: string;
 }
 
+function escapeSlackMrkdwn(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 export async function sendSlack(
   configJson: string,
   message: NotifyMessage,
@@ -27,7 +34,10 @@ export async function sendSlack(
     };
   }
 
-  const lines = [`_${message.title}_`, message.body];
+  const lines = [
+    `_${escapeSlackMrkdwn(message.title)}_`,
+    escapeSlackMrkdwn(message.body),
+  ];
   if (message.url) lines.push(message.url);
   const text = lines.join("\n");
 

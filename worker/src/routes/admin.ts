@@ -506,7 +506,7 @@ adminRoutes.put("/system/settings", async (c) => {
       } catch {
         continue;
       }
-      if (!newConfig.password) {
+      if (!newConfig.password || newConfig.password === "••••••") {
         let existingSmtp: Record<string, any> = {};
         try {
           existingSmtp = existingSettings.smtp_config
@@ -525,7 +525,7 @@ adminRoutes.put("/system/settings", async (c) => {
       } catch {
         continue;
       }
-      if (!newConfig.api_key) {
+      if (!newConfig.api_key || newConfig.api_key === "••••••") {
         let existingResend: Record<string, any> = {};
         try {
           existingResend = existingSettings.resend_config

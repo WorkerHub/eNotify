@@ -44,6 +44,7 @@ describe("sendDiscord", () => {
     expect(JSON.parse(String(init.body))).toEqual({
       content:
         "**Renewal due**\nYour plan expires soon.\nhttps://enotify.example.com/items/1",
+      allowed_mentions: { parse: [] },
     });
   });
 

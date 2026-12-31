@@ -26,6 +26,16 @@ import { rateLimit } from "../middleware/ratelimit";
 export const integrationRoutes = new Hono<HonoEnv>();
 
 const VIKUNJA_WEBHOOK_PATH = "/vikunja/:hookToken";
+const MAX_VIKUNJA_BODY_BYTES = 1024 * 1024; // 1 MB
+
+integrationRoutes.use(
+  VIKUNJA_WEBHOOK_PATH,
+  rateLimit({
+    max: 120,
+    window: 60,
+    keyPrefix: "vikunja_ip",
+  }),
+);
 
 integrationRoutes.use(
   VIKUNJA_WEBHOOK_PATH,
@@ -53,7 +63,14 @@ integrationRoutes.post(VIKUNJA_WEBHOOK_PATH, async (c) => {
 
   // The signature covers the exact bytes Vikunja sent, so the body is read
   // once as text and that same string is both verified and parsed.
+  const declaredLen = Number(c.req.header("content-length") ?? "0");
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_VIKUNJA_BODY_BYTES) {
+    return c.json({ error: "Payload too large" }, 413);
+  }
   const rawBody = await c.req.text();
+  if (new TextEncoder().encode(rawBody).length > MAX_VIKUNJA_BODY_BYTES) {
+    return c.json({ error: "Payload too large" }, 413);
+  }
   const signature = c.req.header(VIKUNJA_SIGNATURE_HEADER);
   if (!(await verifyVikunjaSignature(integration.secret, signature, rawBody))) {
     return c.json({ error: "Invalid signature" }, 401);

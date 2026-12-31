@@ -9,6 +9,7 @@ import {
   verifyJWT,
   generateId,
   generateJti,
+  safeEqual,
 } from "../core/auth";
 import {
   createUserFirstIsAdmin,
@@ -335,7 +336,9 @@ authRoutes.post("/email/resend", async (c) => {
 });
 
 authRoutes.post("/password/forgot", async (c) => {
-  const { email } = await c.req.json<{ email: string }>();
+  const body = await c.req.json<{ email?: string }>();
+  const email =
+    typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!email) return c.json({ error: "Email required" }, 400);
 
   // Site-level, already-public fact (see /api/system/info): when email
@@ -385,11 +388,16 @@ authRoutes.post("/password/forgot", async (c) => {
 });
 
 authRoutes.post("/password/reset", async (c) => {
-  const { email, code, new_password } = await c.req.json<{
-    email: string;
-    code: string;
-    new_password: string;
+  const body = await c.req.json<{
+    email?: string;
+    code?: string;
+    new_password?: string;
   }>();
+  const email =
+    typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const code = typeof body?.code === "string" ? body.code : "";
+  const new_password =
+    typeof body?.new_password === "string" ? body.new_password : "";
 
   if (!email || !code || !new_password) {
     return c.json({ error: "Email, code and new password required" }, 400);
@@ -405,7 +413,7 @@ authRoutes.post("/password/reset", async (c) => {
   }
 
   const stored = await c.env.KV.get(`pwd_reset:${user.id}`);
-  if (!stored || stored !== code) {
+  if (!stored || !(await safeEqual(stored, code))) {
     if (stored) {
       const failKey = `pwd_reset_fail:${user.id}`;
       const fails = Number((await c.env.KV.get(failKey)) || 0) + 1;
@@ -544,6 +552,13 @@ export async function revokeAllSessions(
   kv: KVNamespace,
   userId: string,
 ): Promise<void> {
+  // Record a global revocation floor so even sessions dropped by concurrent
+  // non-atomic updates to `sessions:${userId}` are rejected by authMiddleware.
+  await kv.put(
+    `revoked_before:${userId}`,
+    String(Math.floor(Date.now() / 1000)),
+    { expirationTtl: 604800 },
+  );
   const key = `sessions:${userId}`;
   const raw = await kv.get(key);
   if (!raw) return;

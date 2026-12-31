@@ -29,14 +29,19 @@ export async function sendWechatBot(
   let body: Record<string, unknown>;
 
   if (msgType === "markdown") {
-    const content = `## ${message.title}\n\n${message.body}`;
-    body = { msgtype: "markdown", markdown: { content } };
+    const parts = [`## ${message.title}`, message.body];
+    if (message.url) parts.push(message.url);
+    body = { msgtype: "markdown", markdown: { content: parts.join("\n\n") } };
   } else {
-    const content = `${message.title}\n\n${message.body}`;
+    const parts = [message.title, message.body];
+    if (message.url) parts.push(message.url);
     const mentionedList: string[] = atAll ? ["@all"] : [];
     body = {
       msgtype: "text",
-      text: { content, mentioned_mobile_list: mentionedList },
+      text: {
+        content: parts.join("\n\n"),
+        mentioned_mobile_list: mentionedList,
+      },
     };
   }
 
@@ -50,6 +55,26 @@ export async function sendWechatBot(
   if (!response.ok) {
     const err = await safeErrorText(response);
     return { success: false, error: `WeChat Bot error: ${err}` };
+  }
+
+  // WeChat Work returns HTTP 200 with `{ errcode: <nonzero>, errmsg: "..." }`
+  // on business/rate-limit/key errors.
+  const rawText = await response.text().catch(() => "");
+  if (rawText) {
+    try {
+      const data = JSON.parse(rawText) as {
+        errcode?: number;
+        errmsg?: string;
+      };
+      if (typeof data.errcode === "number" && data.errcode !== 0) {
+        return {
+          success: false,
+          error: `WeChat Bot error (${data.errcode}): ${data.errmsg || "unknown error"}`,
+        };
+      }
+    } catch {
+      /* non-JSON 200 body — treat as success */
+    }
   }
 
   return { success: true };

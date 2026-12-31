@@ -394,11 +394,23 @@ meRoutes.put("/notifications", async (c) => {
   }
 
   for (const ch of channels) {
-    if (body[`${ch}_config`]) {
-      const existingConfig = existing
-        ? JSON.parse((existing as any)[`${ch}_config`] || "{}")
-        : {};
-      const newConfig = body[`${ch}_config`];
+    const rawChannelConfig = body[`${ch}_config`];
+    if (
+      rawChannelConfig &&
+      typeof rawChannelConfig === "object" &&
+      !Array.isArray(rawChannelConfig)
+    ) {
+      let existingConfig: Record<string, unknown> = {};
+      if (existing) {
+        try {
+          existingConfig = JSON.parse(
+            (existing as any)[`${ch}_config`] || "{}",
+          );
+        } catch {
+          existingConfig = {};
+        }
+      }
+      const newConfig = { ...rawChannelConfig };
 
       const secretFields = [
         "token",

@@ -1,4 +1,5 @@
 import type { Env, User2FA } from "../types";
+import { safeEqual } from "../core/auth";
 import { sendEmail } from "./email";
 
 export async function generateTOTPSecret(
@@ -20,7 +21,7 @@ export async function verifyTOTPAsync(
   const time = Math.floor(Date.now() / 1000 / 30);
   for (let i = -1; i <= 1; i++) {
     const expected = await generateTOTPCodeAsync(secret, time + i);
-    if (expected === code) {
+    if (await safeEqual(expected, code)) {
       if (env && userId) {
         const usedKey = `totp_used:${userId}:${code}`;
         const used = await env.KV.get(usedKey);
@@ -85,7 +86,7 @@ export async function verifyEmailOTP(
 ): Promise<boolean> {
   const key = sessionId ? `otp:${userId}:${sessionId}` : `otp:${userId}`;
   const stored = await env.KV.get(key);
-  if (!stored || stored !== code) return false;
+  if (!stored || !(await safeEqual(stored, code))) return false;
   await env.KV.delete(key);
   return true;
 }

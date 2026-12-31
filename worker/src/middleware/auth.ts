@@ -31,15 +31,32 @@ export async function authMiddleware(c: Context<HonoEnv>, next: Next) {
     return c.json({ error: "Session revoked" }, 401);
   }
 
+  const revokedBeforeRaw = await c.env.KV.get(`revoked_before:${payload.sub}`);
+  if (revokedBeforeRaw) {
+    const revokedBefore = Number(revokedBeforeRaw);
+    if (
+      Number.isFinite(revokedBefore) &&
+      typeof payload.iat === "number" &&
+      payload.iat < revokedBefore
+    ) {
+      return c.json({ error: "Session revoked" }, 401);
+    }
+  }
+
   c.set("userId", payload.sub);
   c.set("role", payload.role);
 
   if (payload.needs_2fa_setup) {
     const path = new URL(c.req.url).pathname;
-    const exactPaths = ["/api/me", "/api/auth/logout"];
-    const prefixPaths = ["/api/auth/2fa/totp/", "/api/auth/2fa/passkey/"];
+    const isReadMe = path === "/api/me" && c.req.method === "GET";
+    const isLogout = path === "/api/auth/logout";
+    const prefixPaths = [
+      "/api/auth/2fa/totp/",
+      "/api/auth/2fa/passkey/",
+      "/api/auth/2fa/email-otp/",
+    ];
     const allowed =
-      exactPaths.includes(path) || prefixPaths.some((p) => path.startsWith(p));
+      isReadMe || isLogout || prefixPaths.some((p) => path.startsWith(p));
     if (!allowed) {
       return c.json({ error: "2FA setup required", needs2faSetup: true }, 403);
     }

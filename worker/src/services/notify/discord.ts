@@ -52,7 +52,7 @@ export async function sendDiscord(
     method: "POST",
     redirect: "manual",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
   });
 
   if (response.status !== 200 && response.status !== 204) {

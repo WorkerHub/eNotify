@@ -54,6 +54,28 @@ auth2faRoutes.use(
   "/otp/send",
   rateLimit({ max: 3, window: 300, keyPrefix: "2fa-otp" }),
 );
+auth2faRoutes.use(
+  "/passkey/authenticate/*",
+  rateLimit({ max: 10, window: 300, keyPrefix: "2fa-passkey" }),
+);
+const sensitive2faLimit = rateLimit({
+  max: 5,
+  window: 300,
+  keyPrefix: "2fa-sensitive",
+  keyFn: (c) => c.get("userId") || "unknown",
+});
+const emailOtpSetupSendLimit = rateLimit({
+  max: 3,
+  window: 300,
+  keyPrefix: "2fa-email-setup-send",
+  keyFn: (c) => c.get("userId") || "unknown",
+});
+const emailOtpSetupVerifyLimit = rateLimit({
+  max: 5,
+  window: 300,
+  keyPrefix: "2fa-email-setup-verify",
+  keyFn: (c) => c.get("userId") || "unknown",
+});
 
 // Verify 2FA during login (no auth middleware - uses tempToken)
 auth2faRoutes.post("/verify", async (c) => {
@@ -271,7 +293,7 @@ auth2faRoutes.post("/totp/enable", async (c) => {
 });
 
 // TOTP delete
-auth2faRoutes.delete("/totp", authMiddleware, async (c) => {
+auth2faRoutes.delete("/totp", authMiddleware, sensitive2faLimit, async (c) => {
   const pwErr = await requirePassword(c, await readPassword(c));
   if (pwErr) return pwErr;
   const userId = c.get("userId");
@@ -286,7 +308,7 @@ auth2faRoutes.delete("/totp", authMiddleware, async (c) => {
 });
 
 // TOTP disable (POST alias)
-auth2faRoutes.post("/totp/disable", async (c) => {
+auth2faRoutes.post("/totp/disable", sensitive2faLimit, async (c) => {
   const pwErr = await requirePassword(c, await readPassword(c));
   if (pwErr) return pwErr;
   const userId = c.get("userId");
@@ -301,35 +323,39 @@ auth2faRoutes.post("/totp/disable", async (c) => {
 });
 
 // Send verification OTP before enabling Email OTP (authenticated)
-auth2faRoutes.post("/email-otp/send-verify", async (c) => {
-  const userId = c.get("userId");
-  const prefix = getTablePrefix(c.env);
+auth2faRoutes.post(
+  "/email-otp/send-verify",
+  emailOtpSetupSendLimit,
+  async (c) => {
+    const userId = c.get("userId");
+    const prefix = getTablePrefix(c.env);
 
-  // Checked before the code is generated: no KV write, no send attempt.
-  if (!(await isEmailConfigured(c.env))) {
-    return c.json(
-      {
-        error:
-          "Email delivery is not configured on this site. Please contact an administrator.",
-        code: "EMAIL_NOT_CONFIGURED",
-      },
-      503,
-    );
-  }
+    // Checked before the code is generated: no KV write, no send attempt.
+    if (!(await isEmailConfigured(c.env))) {
+      return c.json(
+        {
+          error:
+            "Email delivery is not configured on this site. Please contact an administrator.",
+          code: "EMAIL_NOT_CONFIGURED",
+        },
+        503,
+      );
+    }
 
-  const user = await findUserById(c.env.DB, prefix, userId);
-  if (!user) return c.json({ error: "User not found" }, 404);
+    const user = await findUserById(c.env.DB, prefix, userId);
+    if (!user) return c.json({ error: "User not found" }, 404);
 
-  const code = await generateEmailOTP(c.env, userId, "email_otp_setup");
-  await sendOTPEmail(c.env, user.email, code, user.language || "en");
+    const code = await generateEmailOTP(c.env, userId, "email_otp_setup");
+    await sendOTPEmail(c.env, user.email, code, user.language || "en");
 
-  return c.json({ success: true });
-});
+    return c.json({ success: true });
+  },
+);
 
 // Email OTP enable — requires the verification code, and email delivery must
 // actually work. (An unconfigured instance used to let this through without a
 // code, which is how users ended up with a method that can never log them in.)
-auth2faRoutes.post("/email-otp/enable", async (c) => {
+auth2faRoutes.post("/email-otp/enable", emailOtpSetupVerifyLimit, async (c) => {
   const userId = c.get("userId");
   const prefix = getTablePrefix(c.env);
   const body = await c.req
@@ -358,7 +384,7 @@ auth2faRoutes.post("/email-otp/enable", async (c) => {
 });
 
 // Email OTP disable
-auth2faRoutes.post("/email-otp/disable", async (c) => {
+auth2faRoutes.post("/email-otp/disable", sensitive2faLimit, async (c) => {
   const pwErr = await requirePassword(c, await readPassword(c));
   if (pwErr) return pwErr;
   const userId = c.get("userId");
@@ -370,7 +396,7 @@ auth2faRoutes.post("/email-otp/disable", async (c) => {
 });
 
 // Passkey disable (removes all passkeys)
-auth2faRoutes.post("/passkey/disable", async (c) => {
+auth2faRoutes.post("/passkey/disable", sensitive2faLimit, async (c) => {
   const pwErr = await requirePassword(c, await readPassword(c));
   if (pwErr) return pwErr;
   const userId = c.get("userId");
@@ -532,19 +558,24 @@ auth2faRoutes.post("/passkey/authenticate/verify", async (c) => {
     "@simplewebauthn/server"
   );
 
-  const verification = await verifyAuthenticationResponse({
-    response: body,
-    expectedChallenge,
-    expectedOrigin: new URL(c.req.url).origin,
-    expectedRPID: new URL(c.req.url).hostname,
-    credential: {
-      id: credential.id,
-      publicKey: Uint8Array.from(atob(credential.publicKey), (c) =>
-        c.charCodeAt(0),
-      ),
-      counter: credential.counter,
-    },
-  });
+  let verification: Awaited<ReturnType<typeof verifyAuthenticationResponse>>;
+  try {
+    verification = await verifyAuthenticationResponse({
+      response: body,
+      expectedChallenge,
+      expectedOrigin: new URL(c.req.url).origin,
+      expectedRPID: new URL(c.req.url).hostname,
+      credential: {
+        id: credential.id,
+        publicKey: Uint8Array.from(atob(credential.publicKey), (c) =>
+          c.charCodeAt(0),
+        ),
+        counter: credential.counter,
+      },
+    });
+  } catch {
+    return c.json({ error: "Verification failed" }, 401);
+  }
 
   if (!verification.verified)
     return c.json({ error: "Verification failed" }, 401);

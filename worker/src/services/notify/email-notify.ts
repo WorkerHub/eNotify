@@ -2,6 +2,7 @@ import type { Env } from "../../types";
 import { isValidEmail } from "../email";
 import { sendSmtpMessage } from "../smtp-transport";
 import type { NotifyMessage } from "./index";
+import { isPrivateHostname } from "./safe-fetch";
 
 // Per-user Email channel config, stored in `notification_configs.email_config`.
 // Delivery always uses the user's own SMTP server; the global email settings
@@ -25,13 +26,15 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const ALLOWED_SMTP_PORTS = new Set([25, 465, 587, 2525]);
+
 /** `smtp_port` is stored as a string in the JSON config; SMTP needs a number. */
 function parsePort(raw: string | number | undefined): number | null {
   if (raw === undefined || raw === null) return null;
   const text = String(raw).trim();
   if (!text) return null;
   const port = Number(text);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+  if (!Number.isInteger(port) || !ALLOWED_SMTP_PORTS.has(port)) return null;
   return port;
 }
 
@@ -87,6 +90,14 @@ export async function sendNotifyEmail(
     return { success: false, error: "Invalid Email channel SMTP host" };
   }
 
+  if (isPrivateHostname(host)) {
+    return {
+      success: false,
+      error:
+        "Email channel SMTP host must not point to private/internal addresses",
+    };
+  }
+
   const port = parsePort(config.smtp_port);
   if (port === null) {
     return { success: false, error: "Invalid Email channel SMTP port" };
@@ -118,13 +129,18 @@ export async function sendNotifyEmail(
 
   const safeTitle = escapeHtml(message.title);
   const safeBody = escapeHtml(message.body).replace(/\n/g, "<br>");
+  let urlHtml = "";
+  if (message.url && /^https?:\/\//i.test(message.url)) {
+    const safeUrl = escapeHtml(message.url);
+    urlHtml = `<p><a href="${safeUrl}">${safeUrl}</a></p>`;
+  }
 
   return sendSmtpMessage(
     { host, port, username, password },
     {
       to,
       subject: message.title.replace(/[\r\n]+/g, " "),
-      html: `<h2>${safeTitle}</h2><p>${safeBody}</p>`,
+      html: `<h2>${safeTitle}</h2><p>${safeBody}</p>${urlHtml}`,
       from,
       fromName: fromName || undefined,
     },
