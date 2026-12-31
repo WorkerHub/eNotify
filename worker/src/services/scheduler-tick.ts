@@ -44,6 +44,7 @@ import { getTablePrefix } from "../types";
 import type { Env } from "../types";
 import {
   claimSchedulerTick,
+  completeSchedulerTick,
   getSchedulerTickClaim,
   pruneSchedulerTicks,
   releaseSchedulerTick,
@@ -147,6 +148,7 @@ async function takeOverStaleClaim(
 ): Promise<boolean> {
   const existing = await readClaim(env, prefix, tickKey);
   if (existing === null || existing.source !== source) return false;
+  if (existing.status === "completed") return false;
   if (now - existing.claimed_at < staleClaimMs) return false;
   try {
     const won = await takeoverSchedulerTick(
@@ -278,6 +280,11 @@ export async function runSchedulerTick(
       trigger,
       durationMs: Date.now() - startedAt,
     };
+  }
+
+  // Mark the claimed hour slot completed so future replays cannot take it over.
+  if (slotKey !== null) {
+    await completeSchedulerTick(env.DB, prefix, slotKey, source);
   }
 
   // 3) Housekeeping: never let pruning failures affect the tick result.

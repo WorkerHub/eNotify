@@ -137,6 +137,7 @@ function notifyConfig(): NotificationConfig {
     slack_config: "{}",
     feishu_config: "{}",
     discord_config: "{}",
+    pagerduty_config: "{}",
     notification_hours: "[]",
     updated_at: "",
   };

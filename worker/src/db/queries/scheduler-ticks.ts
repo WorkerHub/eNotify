@@ -49,6 +49,7 @@ export interface SchedulerTickClaimRow {
   tick_key: string;
   source: string;
   claimed_at: number;
+  status?: string;
 }
 
 /**
@@ -79,13 +80,48 @@ export async function getSchedulerTickClaim(
   prefix: string,
   tickKey: string,
 ): Promise<SchedulerTickClaimRow | null> {
-  return db
-    .prepare(
-      `SELECT tick_key, source, claimed_at FROM ${schedulerTickClaimsTable(prefix)}
-       WHERE tick_key = ?`,
-    )
-    .bind(tickKey)
-    .first<SchedulerTickClaimRow>();
+  const table = schedulerTickClaimsTable(prefix);
+  try {
+    return await db
+      .prepare(
+        `SELECT tick_key, source, claimed_at, status FROM ${table}
+         WHERE tick_key = ?`,
+      )
+      .bind(tickKey)
+      .first<SchedulerTickClaimRow>();
+  } catch {
+    return db
+      .prepare(
+        `SELECT tick_key, source, claimed_at FROM ${table}
+         WHERE tick_key = ?`,
+      )
+      .bind(tickKey)
+      .first<SchedulerTickClaimRow>();
+  }
+}
+
+/**
+ * Mark a claimed hour slot as completed so subsequent retries/replays never
+ * treat a finished run as a stale orphan. Best-effort on pre-schema_v6 DBs.
+ */
+export async function completeSchedulerTick(
+  db: D1Database,
+  prefix: string,
+  tickKey: string,
+  source: SchedulerTickSource,
+): Promise<void> {
+  try {
+    await db
+      .prepare(
+        `UPDATE ${schedulerTickClaimsTable(prefix)}
+            SET status = 'completed'
+          WHERE tick_key = ? AND source = ?`,
+      )
+      .bind(tickKey, source)
+      .run();
+  } catch {
+    /* pre-schema_v6 database without status column */
+  }
 }
 
 /**
@@ -124,14 +160,27 @@ export async function takeoverSchedulerTick(
   staleClaimedAt: number,
   now: number,
 ): Promise<boolean> {
-  const result = await db
-    .prepare(
-      `UPDATE ${schedulerTickClaimsTable(prefix)}
-          SET claimed_at = ?
-        WHERE tick_key = ? AND source = ? AND claimed_at = ?`,
-    )
-    .bind(now, tickKey, source, staleClaimedAt)
-    .run();
+  const table = schedulerTickClaimsTable(prefix);
+  let result: D1Result;
+  try {
+    result = await db
+      .prepare(
+        `UPDATE ${table}
+            SET claimed_at = ?
+          WHERE tick_key = ? AND source = ? AND status = 'claimed' AND claimed_at = ?`,
+      )
+      .bind(now, tickKey, source, staleClaimedAt)
+      .run();
+  } catch {
+    result = await db
+      .prepare(
+        `UPDATE ${table}
+            SET claimed_at = ?
+          WHERE tick_key = ? AND source = ? AND claimed_at = ?`,
+      )
+      .bind(now, tickKey, source, staleClaimedAt)
+      .run();
+  }
   return (result.meta?.changes ?? 0) > 0;
 }
 

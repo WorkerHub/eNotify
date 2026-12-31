@@ -13,7 +13,6 @@ import {
 } from "../db/queries/items";
 import { prepareCreateItem, prepareUpdateItem } from "../db/queries/items";
 import {
-  createPayment,
   listPaymentsByItem,
   updatePayment,
   getPayment,
@@ -42,12 +41,26 @@ export const itemRoutes = new Hono<HonoEnv>();
 
 itemRoutes.use("*", apiKeyOrCookieAuth);
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}([T ].*)?$/;
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/;
 
 function isValidDate(v: unknown): boolean {
+  if (typeof v !== "string") return false;
+  const m = v.match(DATE_RE);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const parsed = new Date(Date.UTC(y, mo - 1, d));
   return (
-    typeof v === "string" && DATE_RE.test(v) && !Number.isNaN(Date.parse(v))
+    !Number.isNaN(Date.parse(v)) &&
+    parsed.getUTCFullYear() === y &&
+    parsed.getUTCMonth() + 1 === mo &&
+    parsed.getUTCDate() === d
   );
+}
+
+function isPlainObject(v: unknown): v is Record<string, any> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 function validateCommonFields(body: Record<string, any>): string | null {
@@ -279,24 +292,39 @@ itemRoutes.put("/:id", async (c) => {
   }
 
   const body = await c.req.json();
+  if (!isPlainObject(body)) {
+    return c.json({ error: "Invalid request body" }, 400);
+  }
 
   if (
     body.period_value !== undefined &&
-    (typeof body.period_value !== "number" || body.period_value < 1)
+    (typeof body.period_value !== "number" ||
+      !Number.isInteger(body.period_value) ||
+      body.period_value < 1)
   ) {
-    return c.json({ error: "Period value must be >= 1" }, 400);
+    return c.json({ error: "Period value must be an integer >= 1" }, 400);
   }
   if (body.name !== undefined) {
     if (typeof body.name !== "string" || body.name.trim() === "")
       return c.json({ error: "Name is required" }, 400);
   }
-  if (body.expiry_date && !isValidDate(body.expiry_date)) {
+  if (body.expiry_date !== undefined && !isValidDate(body.expiry_date)) {
     return c.json({ error: "Invalid expiry date" }, 400);
   }
-  if (body.start_date && !isValidDate(body.start_date)) {
+  if (
+    body.start_date !== undefined &&
+    body.start_date !== null &&
+    body.start_date !== "" &&
+    !isValidDate(body.start_date)
+  ) {
     return c.json({ error: "Invalid start date" }, 400);
   }
-  if (body.lunar_expiry_date && !isValidDate(body.lunar_expiry_date)) {
+  if (
+    body.lunar_expiry_date !== undefined &&
+    body.lunar_expiry_date !== null &&
+    body.lunar_expiry_date !== "" &&
+    !isValidDate(body.lunar_expiry_date)
+  ) {
     return c.json({ error: "Invalid lunar expiry date" }, 400);
   }
   const putFieldError = validateCommonFields(body);
@@ -319,9 +347,11 @@ itemRoutes.put("/:id", async (c) => {
   if (
     body.amount !== undefined &&
     body.amount !== null &&
-    typeof body.amount !== "number"
+    (typeof body.amount !== "number" ||
+      !Number.isFinite(body.amount) ||
+      body.amount < 0)
   ) {
-    return c.json({ error: "Amount must be a number" }, 400);
+    return c.json({ error: "Amount must be a non-negative number" }, 400);
   }
   if (body.is_active !== undefined && ![0, 1].includes(body.is_active)) {
     return c.json({ error: "is_active must be 0 or 1" }, 400);
@@ -471,20 +501,21 @@ itemRoutes.post("/:id/renew", async (c) => {
   let newLunarExpiry = item.lunar_expiry_date;
 
   for (let i = 0; i < multiplier; i++) {
-    if (item.calendar_mode === "both" && newLunarExpiry) {
+    if (item.calendar_mode === "both") {
       const nextSolar = addPeriod(
         newExpiry,
         item.period_value,
         item.period_unit,
       );
-      const nextLunar =
-        item.period_unit === "month"
-          ? addLunarMonths(newLunarExpiry, item.period_value)
-          : item.period_unit === "year"
-            ? addLunarYears(newLunarExpiry, item.period_value)
-            : addPeriod(newLunarExpiry, item.period_value, item.period_unit);
-      newLunarExpiry = nextLunar;
-      newExpiry = nextSolar <= nextLunar ? nextSolar : nextLunar;
+      newExpiry = nextSolar;
+      if (newLunarExpiry) {
+        newLunarExpiry =
+          item.period_unit === "month"
+            ? addLunarMonths(newLunarExpiry, item.period_value)
+            : item.period_unit === "year"
+              ? addLunarYears(newLunarExpiry, item.period_value)
+              : addPeriod(newLunarExpiry, item.period_value, item.period_unit);
+      }
     } else if (item.calendar_mode === "lunar" && item.period_unit === "month") {
       newExpiry = addLunarMonths(newExpiry, item.period_value);
     } else if (item.calendar_mode === "lunar" && item.period_unit === "year") {
@@ -519,7 +550,13 @@ itemRoutes.post("/:id/renew", async (c) => {
     }),
   ]);
 
-  return c.json({ success: true, new_expiry_date: newExpiry });
+  return c.json({
+    success: true,
+    new_expiry_date: newExpiry,
+    ...(item.calendar_mode === "both"
+      ? { new_lunar_expiry_date: newLunarExpiry }
+      : {}),
+  });
 });
 
 itemRoutes.post("/:id/reset", async (c) => {
@@ -612,7 +649,13 @@ itemRoutes.post("/:id/reset", async (c) => {
   );
   await c.env.DB.batch(resetStatements);
 
-  return c.json({ success: true, new_expiry_date: newExpiry });
+  return c.json({
+    success: true,
+    new_expiry_date: newExpiry,
+    ...(item.calendar_mode === "both"
+      ? { new_lunar_expiry_date: newLunarExpiry }
+      : {}),
+  });
 });
 
 itemRoutes.post("/:id/test-notify", async (c) => {
@@ -712,6 +755,7 @@ itemRoutes.post("/:id/test-notify", async (c) => {
         prefix,
         userId,
         itemId: id,
+        triggerSource: "test",
       },
       itemChannels?.length ? itemChannels : undefined,
     );
@@ -756,9 +800,17 @@ itemRoutes.put("/:id/payments/:pid", async (c) => {
   }
 
   const body = await c.req.json();
+  if (!isPlainObject(body)) {
+    return c.json({ error: "Invalid request body" }, 400);
+  }
 
-  if (body.amount !== undefined && typeof body.amount !== "number") {
-    return c.json({ error: "Amount must be a number" }, 400);
+  if (
+    body.amount !== undefined &&
+    (typeof body.amount !== "number" ||
+      !Number.isFinite(body.amount) ||
+      body.amount < 0)
+  ) {
+    return c.json({ error: "Amount must be a non-negative number" }, 400);
   }
   if (body.date && Number.isNaN(Date.parse(body.date))) {
     return c.json({ error: "Invalid date" }, 400);
@@ -889,6 +941,7 @@ itemRoutes.delete("/:id/payments/:pid", async (c) => {
             expiry_date: payment.period_start,
           }),
         );
+        newExpiryDate = payment.period_start;
       }
     }
   }

@@ -169,6 +169,7 @@ describe("POST /api/setup (regression)", () => {
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
 
@@ -180,6 +181,7 @@ describe("POST /api/setup (regression)", () => {
       "schema_v3",
       "schema_v4",
       "schema_v5",
+      "schema_v6",
     ]);
   });
 
@@ -206,6 +208,7 @@ describe("POST /api/setup (regression)", () => {
         { name: "schema_v3", status: "skipped" },
         { name: "schema_v4", status: "skipped" },
         { name: "schema_v5", status: "skipped" },
+        { name: "schema_v6", status: "skipped" },
       ],
     });
   });

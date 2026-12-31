@@ -144,6 +144,7 @@ export function solarToLunar(
   const baseMs = Date.UTC(1900, 0, 31);
   const dateMs = Date.UTC(year, month - 1, day);
   let offset = Math.round((dateMs - baseMs) / 86_400_000);
+  if (offset < 0) return null;
 
   let temp = 0;
   let lunarYear = 1900;

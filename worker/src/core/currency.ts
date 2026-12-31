@@ -3,8 +3,8 @@ interface ExchangeRateCache {
   timestamp: number;
 }
 
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours in ms
-const CACHE_TTL_S = 24 * 60 * 60; // 24 hours in seconds (for KV expiration)
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours freshness window
+const CACHE_KV_TTL_S = 14 * 24 * 60 * 60; // 14 days KV retention so stale fallback works
 
 export async function getExchangeRates(
   kv: KVNamespace,
@@ -14,23 +14,30 @@ export async function getExchangeRates(
 
   const cached = await kv.get<ExchangeRateCache>(cacheKey, "json");
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-    return cached.rates;
+    return { ...cached.rates, [baseCurrency]: 1 };
   }
 
-  const response = await fetch(
-    `https://api.frankfurter.dev/latest?from=${encodeURIComponent(baseCurrency)}`,
-  );
+  let response: Response;
+  try {
+    response = await fetch(
+      `https://api.frankfurter.dev/latest?from=${encodeURIComponent(baseCurrency)}`,
+      { signal: AbortSignal.timeout(5000) },
+    );
+  } catch (err) {
+    if (cached) return { ...cached.rates, [baseCurrency]: 1 };
+    throw err;
+  }
 
   if (!response.ok) {
     // Return stale cached data as fallback rather than surfacing a fetch error
-    if (cached) return cached.rates;
+    if (cached) return { ...cached.rates, [baseCurrency]: 1 };
     throw new Error(
       `Failed to fetch exchange rates for ${baseCurrency}: HTTP ${response.status}`,
     );
   }
 
   const data = (await response.json()) as { rates: Record<string, number> };
-  const rates = data.rates;
+  const rates = { ...data.rates, [baseCurrency]: 1 };
 
   await kv.put(
     cacheKey,
@@ -38,7 +45,7 @@ export async function getExchangeRates(
       rates,
       timestamp: Date.now(),
     } satisfies ExchangeRateCache),
-    { expirationTtl: CACHE_TTL_S },
+    { expirationTtl: CACHE_KV_TTL_S },
   );
 
   return rates;
@@ -47,14 +54,7 @@ export async function getExchangeRates(
 /**
  * Convert `amount` from `from` to `to` using the provided rate map.
  * `rates` is the map returned by getExchangeRates(kv, baseCurrency),
- * keyed FROM baseCurrency. So rates[X] = how many X per 1 baseCurrency.
- *
- * To convert `from` → `to`:
- *   If `to` is the base (i.e. rates[to] is undefined but rates[from] exists):
- *     amount / rates[from]
- *   If `from` is the base (i.e. rates[from] is undefined but rates[to] exists):
- *     amount * rates[to]
- *   Otherwise cross-rate via base: amount / rates[from] * rates[to]
+ * keyed FROM baseCurrency (with `rates[baseCurrency] = 1`).
  */
 export function convertAmount(
   amount: number,
@@ -67,14 +67,13 @@ export function convertAmount(
   const rateFrom = rates[from];
   const rateTo = rates[to];
 
-  if (rateFrom !== undefined && rateTo !== undefined) {
+  if (
+    typeof rateFrom === "number" &&
+    rateFrom > 0 &&
+    typeof rateTo === "number" &&
+    rateTo > 0
+  ) {
     return (amount / rateFrom) * rateTo;
-  }
-  if (rateFrom !== undefined) {
-    return amount / rateFrom;
-  }
-  if (rateTo !== undefined) {
-    return amount * rateTo;
   }
 
   return amount;

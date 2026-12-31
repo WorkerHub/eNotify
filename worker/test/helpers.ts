@@ -49,8 +49,11 @@ export async function request(
 export class MockKV {
   store = new Map<string, string>();
 
-  async get(key: string): Promise<string | null> {
-    return this.store.has(key) ? (this.store.get(key) ?? null) : null;
+  async get(key: string, type?: string): Promise<any> {
+    const value = this.store.has(key) ? (this.store.get(key) ?? null) : null;
+    if (value === null) return null;
+    if (type === "json") return JSON.parse(value);
+    return value;
   }
 
   async put(key: string, value: string): Promise<void> {

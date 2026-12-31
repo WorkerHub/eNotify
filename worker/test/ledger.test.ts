@@ -280,7 +280,7 @@ describe("migrationsTable name formula", () => {
 });
 
 describe("migration list", () => {
-  it("keeps schema_v1 as the base and appends schema_v2 / schema_v3 / schema_v4 / schema_v5", () => {
+  it("keeps schema_v1 as the base and appends schema_v2 through schema_v6", () => {
     const migrations = getMigrations("enotify_");
     expect(migrations.map((m) => m.name)).toEqual([
       "schema_v1",
@@ -288,6 +288,7 @@ describe("migration list", () => {
       "schema_v3",
       "schema_v4",
       "schema_v5",
+      "schema_v6",
     ]);
     // `{prefix}` is resolved for the caller, the DDL itself carries no placeholder.
     expect(migrations[0].sql).toContain(
@@ -350,6 +351,7 @@ describe("fresh install through the ledger", () => {
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
 
@@ -375,6 +377,7 @@ describe("fresh install through the ledger", () => {
       { name: "schema_v3" },
       { name: "schema_v4" },
       { name: "schema_v5" },
+      { name: "schema_v6" },
     ]);
     expect(
       indexesOf(d1, "enotify_scheduler_tick_claims").map((i) => i.name),
@@ -435,6 +438,7 @@ describe("fresh install through the ledger", () => {
         { name: "schema_v3", status: "skipped" },
         { name: "schema_v4", status: "skipped" },
         { name: "schema_v5", status: "skipped" },
+        { name: "schema_v6", status: "skipped" },
       ],
     });
     expect(snapshot(d1)).toEqual(before);
@@ -584,9 +588,12 @@ describe("legacy database transition", () => {
   it("stamps an already up-to-date database, applies pending migrations, then no-ops", async () => {
     const d1 = new SqliteD1();
     seedCurrentShape(d1);
-    // This database is "current" through schema_v4 but predates the PagerDuty
-    // column, so schema_v5 still has something to apply.
+    // Simulate a pre-ledger database at the schema_v1 shape (before schema_v2..v6
+    // added trigger_source, pagerduty_config, and scheduler_tick_claims.status).
+    d1.db.exec("DROP INDEX IF EXISTS idx_notification_history_filter");
+    d1.db.exec("ALTER TABLE notification_history DROP COLUMN trigger_source");
     d1.db.exec("ALTER TABLE notification_configs DROP COLUMN pagerduty_config");
+    d1.db.exec("ALTER TABLE scheduler_tick_claims DROP COLUMN status");
     execSQL(
       d1,
       `INSERT INTO users (id, email, password_hash, created_at, updated_at)
@@ -621,6 +628,7 @@ describe("legacy database transition", () => {
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
 
@@ -636,6 +644,7 @@ describe("legacy database transition", () => {
         { name: "schema_v3", status: "skipped" },
         { name: "schema_v4", status: "skipped" },
         { name: "schema_v5", status: "skipped" },
+        { name: "schema_v6", status: "skipped" },
       ],
     });
     expect(snapshot(d1)).toEqual(afterSecond);
@@ -771,6 +780,7 @@ describe("ledger consistency check", () => {
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
     expect(ledgerRows(d1, "_schema_migrations")).toEqual([
@@ -779,6 +789,7 @@ describe("ledger consistency check", () => {
       { name: "schema_v3" },
       { name: "schema_v4" },
       { name: "schema_v5" },
+      { name: "schema_v6" },
     ]);
     expect(exists(d1, "users")).toBe(true);
   });
@@ -799,6 +810,7 @@ describe("prefix variants", () => {
       { name: "schema_v3" },
       { name: "schema_v4" },
       { name: "schema_v5" },
+      { name: "schema_v6" },
     ]);
     expect(exists(d1, "enotify_users")).toBe(true);
     expect(exists(d1, "enotify_waker_executions")).toBe(true);
@@ -816,6 +828,7 @@ describe("prefix variants", () => {
       { name: "schema_v3" },
       { name: "schema_v4" },
       { name: "schema_v5" },
+      { name: "schema_v6" },
     ]);
     expect(exists(d1, "users")).toBe(true);
     expect(exists(d1, "waker_executions")).toBe(true);
@@ -833,6 +846,7 @@ describe("prefix variants", () => {
       { name: "schema_v3" },
       { name: "schema_v4" },
       { name: "schema_v5" },
+      { name: "schema_v6" },
     ]);
     expect(exists(d1, "X_users")).toBe(true);
     expect(exists(d1, "X_waker_executions")).toBe(true);
@@ -907,6 +921,7 @@ describe("prefix conflict guard with the ledger", () => {
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
     // The foreign ledger is neither read nor written.
@@ -917,6 +932,7 @@ describe("prefix conflict guard with the ledger", () => {
       { name: "schema_v3" },
       { name: "schema_v4" },
       { name: "schema_v5" },
+      { name: "schema_v6" },
     ]);
   });
 

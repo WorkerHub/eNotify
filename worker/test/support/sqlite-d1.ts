@@ -49,4 +49,21 @@ export class SqliteD1 {
       },
     };
   }
+
+  async batch(
+    statements: Array<{ run: () => Promise<unknown> }>,
+  ): Promise<unknown[]> {
+    this.db.exec("BEGIN");
+    try {
+      const results: unknown[] = [];
+      for (const stmt of statements) {
+        results.push(await stmt.run());
+      }
+      this.db.exec("COMMIT");
+      return results;
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
 }

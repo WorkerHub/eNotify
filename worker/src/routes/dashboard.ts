@@ -6,7 +6,7 @@ import { getActiveItemsByUser } from "../db/queries/items";
 import { listPaymentsByUserSince } from "../db/queries/payments";
 import { getExchangeRates, convertAmount } from "../core/currency";
 import { findUserById } from "../db/queries/users";
-import { diffInDays, nowISO } from "../core/time";
+import { diffInDays, nowInTimezone } from "../core/time";
 
 export const dashboardRoutes = new Hono<HonoEnv>();
 
@@ -29,9 +29,15 @@ dashboardRoutes.get("/stats", async (c) => {
     (s) => s.item_kind !== "subscription",
   );
 
-  const now = new Date();
-  const currentMonth = now.getMonth();
-  const currentYear = now.getFullYear();
+  const timezone = user.timezone || "UTC";
+  let userNow: Date;
+  try {
+    userNow = nowInTimezone(timezone);
+  } catch {
+    userNow = new Date();
+  }
+  const currentMonth = userNow.getMonth();
+  const currentYear = userNow.getFullYear();
   const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
   const lastMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
 
@@ -81,15 +87,26 @@ dashboardRoutes.get("/stats", async (c) => {
       ? ((monthlyExpense - lastMonthExpense) / lastMonthExpense) * 100
       : 0;
 
-  const today = nowISO().split("T")[0];
+  const today = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}-${String(userNow.getDate()).padStart(2, "0")}`;
+
+  const effectiveExpiry = (s: {
+    expiry_date: string;
+    lunar_expiry_date: string | null;
+    calendar_mode: string;
+  }) =>
+    s.calendar_mode === "both" &&
+    s.lunar_expiry_date &&
+    s.lunar_expiry_date < s.expiry_date
+      ? s.lunar_expiry_date
+      : s.expiry_date;
 
   // Subscription: upcoming renewals and expiring soon
   const subUpcomingRenewals = subscriptionItems
     .filter((s) => {
-      const days = diffInDays(today, s.expiry_date);
+      const days = diffInDays(today, effectiveExpiry(s));
       return days >= 0 && days <= 7;
     })
-    .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
+    .sort((a, b) => effectiveExpiry(a).localeCompare(effectiveExpiry(b)));
 
   const subExpiringSoon = subUpcomingRenewals.length;
 
@@ -132,17 +149,17 @@ dashboardRoutes.get("/stats", async (c) => {
 
   // --- Regular reminder stats ---
   const regExpiringSoon = regularItems.filter((s) => {
-    const days = diffInDays(today, s.expiry_date);
+    const days = diffInDays(today, effectiveExpiry(s));
     return days >= 0 && days <= 7;
   }).length;
 
   const regUpcomingReminders = regularItems
     .filter((s) => {
-      const days = diffInDays(today, s.expiry_date);
+      const days = diffInDays(today, effectiveExpiry(s));
       return days >= 0 && days <= 7;
     })
-    .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date))
-    .map((s) => ({ id: s.id, name: s.name, expiry_date: s.expiry_date }));
+    .sort((a, b) => effectiveExpiry(a).localeCompare(effectiveExpiry(b)))
+    .map((s) => ({ id: s.id, name: s.name, expiry_date: effectiveExpiry(s) }));
 
   // Regular: category ranking by count
   const categoryCount: Record<string, number> = {};

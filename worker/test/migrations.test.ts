@@ -61,6 +61,9 @@ CREATE TABLE ${PREFIX}notification_history (
 
 CREATE TABLE ${PREFIX}items (
   id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL DEFAULT '',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  expiry_date TEXT NOT NULL DEFAULT '',
   calendar_mode TEXT NOT NULL DEFAULT 'solar',
   lunar_expiry_date TEXT
 );
@@ -79,7 +82,8 @@ CREATE TABLE ${PREFIX}user_2fa (
 CREATE TABLE ${PREFIX}payment_history (
   id TEXT PRIMARY KEY,
   item_id TEXT NOT NULL,
-  user_id TEXT NOT NULL
+  user_id TEXT NOT NULL,
+  date TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE ${PREFIX}system_settings (
@@ -243,6 +247,7 @@ describe("notification_configs slack_config migration", () => {
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
 
@@ -253,6 +258,7 @@ describe("notification_configs slack_config migration", () => {
       { name: "schema_v3", status: "skipped" },
       { name: "schema_v4", status: "skipped" },
       { name: "schema_v5", status: "skipped" },
+      { name: "schema_v6", status: "skipped" },
     ]);
 
     const rows = d1.db
@@ -431,6 +437,7 @@ describe("retired channel cleanup migration", () => {
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
 
@@ -441,6 +448,7 @@ describe("retired channel cleanup migration", () => {
       { name: "schema_v3", status: "skipped" },
       { name: "schema_v4", status: "skipped" },
       { name: "schema_v5", status: "skipped" },
+      { name: "schema_v6", status: "skipped" },
     ]);
 
     expect(enabledChannelsOf(d1, "u1")).toBe('["telegram"]');
@@ -503,6 +511,7 @@ describe("fresh install schema", () => {
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
 
@@ -603,6 +612,7 @@ describe("vikunja_integrations migration (schema_v4)", () => {
         { name: "schema_v3", status: "applied" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
 
@@ -662,6 +672,7 @@ describe("vikunja_integrations migration (schema_v4)", () => {
         { name: "schema_v3", status: "skipped" },
         { name: "schema_v4", status: "applied" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
     expect(hasTable(d1, VIKUNJA_TABLE)).toBe(true);
@@ -700,6 +711,7 @@ describe("vikunja_integrations migration (schema_v4)", () => {
         { name: "schema_v3", status: "skipped" },
         { name: "schema_v4", status: "skipped" },
         { name: "schema_v5", status: "skipped" },
+        { name: "schema_v6", status: "skipped" },
       ],
     });
     expect(
@@ -750,6 +762,7 @@ describe("notification_configs pagerduty_config migration (schema_v5)", () => {
         { name: "schema_v3", status: "skipped" },
         { name: "schema_v4", status: "skipped" },
         { name: "schema_v5", status: "applied" },
+        { name: "schema_v6", status: "applied" },
       ],
     });
 
@@ -781,6 +794,7 @@ describe("notification_configs pagerduty_config migration (schema_v5)", () => {
         { name: "schema_v3", status: "skipped" },
         { name: "schema_v4", status: "skipped" },
         { name: "schema_v5", status: "skipped" },
+        { name: "schema_v6", status: "skipped" },
       ],
     });
     expect(

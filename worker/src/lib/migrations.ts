@@ -201,6 +201,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_{prefix}vikunja_integrations_hook_token
  */
 const SCHEMA_V5 = `ALTER TABLE {prefix}notification_configs ADD COLUMN pagerduty_config TEXT NOT NULL DEFAULT '{}'`;
 
+/**
+ * schema_v6 — track completion state on scheduler_tick_claims so a completed
+ * waker hour is never treated as a stale orphan and re-swept, plus covering
+ * indexes for daily history pruning, scheduler item scans, and dashboard stats.
+ */
+const SCHEMA_V6 = `ALTER TABLE {prefix}scheduler_tick_claims ADD COLUMN status TEXT NOT NULL DEFAULT 'claimed';
+CREATE INDEX IF NOT EXISTS idx_{prefix}notification_history_created_at
+  ON {prefix}notification_history(created_at);
+CREATE INDEX IF NOT EXISTS idx_{prefix}items_user_active_expiry
+  ON {prefix}items(user_id, is_active, expiry_date);
+CREATE INDEX IF NOT EXISTS idx_{prefix}payment_history_user_date
+  ON {prefix}payment_history(user_id, date)`;
+
 export function getMigrations(prefix: string): Migration[] {
   return [
     {
@@ -222,6 +235,10 @@ export function getMigrations(prefix: string): Migration[] {
     {
       name: "schema_v5",
       sql: SCHEMA_V5.replace(/\{prefix\}/g, prefix),
+    },
+    {
+      name: "schema_v6",
+      sql: SCHEMA_V6.replace(/\{prefix\}/g, prefix),
     },
   ];
 }

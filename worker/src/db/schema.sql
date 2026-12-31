@@ -106,19 +106,28 @@ CREATE TABLE IF NOT EXISTS {prefix}system_settings (
 );
 
 CREATE TABLE IF NOT EXISTS {prefix}notification_history (
-  id         TEXT PRIMARY KEY,
-  user_id    TEXT NOT NULL REFERENCES {prefix}users(id) ON DELETE CASCADE,
-  item_id    TEXT REFERENCES {prefix}items(id) ON DELETE SET NULL,
-  channel    TEXT NOT NULL,
-  title      TEXT NOT NULL,
-  body       TEXT,
-  success    INTEGER NOT NULL DEFAULT 1,
-  error      TEXT,
-  created_at TEXT NOT NULL
+  id             TEXT PRIMARY KEY,
+  user_id        TEXT NOT NULL REFERENCES {prefix}users(id) ON DELETE CASCADE,
+  item_id        TEXT REFERENCES {prefix}items(id) ON DELETE SET NULL,
+  channel        TEXT NOT NULL,
+  title          TEXT NOT NULL,
+  body           TEXT,
+  success        INTEGER NOT NULL DEFAULT 1,
+  error          TEXT,
+  created_at     TEXT NOT NULL,
+  trigger_source TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_{prefix}notification_history_user_id
   ON {prefix}notification_history(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_{prefix}notification_history_filter
+  ON {prefix}notification_history(user_id, channel, success, created_at);
+CREATE INDEX IF NOT EXISTS idx_{prefix}notification_history_created_at
+  ON {prefix}notification_history(created_at);
+CREATE INDEX IF NOT EXISTS idx_{prefix}items_user_active_expiry
+  ON {prefix}items(user_id, is_active, expiry_date);
+CREATE INDEX IF NOT EXISTS idx_{prefix}payment_history_user_date
+  ON {prefix}payment_history(user_id, date);
 
 -- Waker executionId idempotency ledger (SDK `createD1ExecutionLedger`).
 -- The eight columns are frozen verbatim from waker-client 2.0.0
@@ -136,11 +145,12 @@ CREATE TABLE IF NOT EXISTS {prefix}waker_executions (
 );
 
 -- Cross-entry hourly tick claim: one row per claimed UTC hour, written by both
--- the native cron and the waker callback (schema_v3).
+-- the native cron and the waker callback (schema_v3, status added in schema_v6).
 CREATE TABLE IF NOT EXISTS {prefix}scheduler_tick_claims (
   tick_key   TEXT PRIMARY KEY,
   source     TEXT NOT NULL,
-  claimed_at INTEGER NOT NULL
+  claimed_at INTEGER NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'claimed'
 );
 
 CREATE INDEX IF NOT EXISTS idx_{prefix}scheduler_tick_claims_claimed_at
