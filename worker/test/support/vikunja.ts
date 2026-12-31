@@ -118,11 +118,11 @@ export function setVikunjaIntegration(
   userId = VIKUNJA_USER_ID,
 ): void {
   const sets: string[] = [];
-  const values: unknown[] = [];
+  const values: (string | number | null)[] = [];
   for (const [column, value] of Object.entries(fields)) {
     if (value === undefined) continue;
     sets.push(`${column} = ?`);
-    values.push(value);
+    values.push(value as string | number | null);
   }
   if (sets.length === 0) return;
   d1.db

@@ -7,7 +7,6 @@
  * schema/migration/claim assertions need to stay honest. D1 is SQLite, so the
  * SQL under test runs unchanged.
  */
-// @ts-expect-error node:sqlite ships with Node but is not in the Workers type set.
 import { DatabaseSync } from "node:sqlite";
 
 export class SqliteD1 {

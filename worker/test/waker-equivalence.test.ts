@@ -103,7 +103,7 @@ function historyOf(d1: SqliteD1): HistoryRow[] {
         `SELECT channel, title, body, success, trigger_source
          FROM notification_history ORDER BY title`,
       )
-      .all() as HistoryRow[]
+      .all() as unknown as HistoryRow[]
   ).map((row) => ({ ...row, body: normalizeBody(row.body) }));
 }
 
@@ -195,14 +195,18 @@ describe("waker callback vs native cron business equivalence", () => {
       } as unknown as ScheduledEvent,
       cron.env,
     );
-    const cronCalls = fetchMock.mock.calls.map(([url, init]) => ({
+    const cronCalls = (
+      fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]
+    ).map(([url, init]) => ({
       url: String(url),
       body: normalizeBody(String(init?.body ?? "")),
     }));
 
     fetchMock.mockClear();
     const callback = await postWakerTick(waker.env, "exec-equivalence");
-    const wakerCalls = fetchMock.mock.calls.map(([url, init]) => ({
+    const wakerCalls = (
+      fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]
+    ).map(([url, init]) => ({
       url: String(url),
       body: normalizeBody(String(init?.body ?? "")),
     }));
@@ -267,7 +271,7 @@ describe("waker callback vs native cron business equivalence", () => {
       reason: "executed",
       trigger: "manual",
     });
-    expect(manual.json.tickKey).toBeUndefined();
+    expect((manual.json as Record<string, unknown>).tickKey).toBeUndefined();
     // The sweep really ran: one push and one history row.
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(historyOf(shared.d1)).toHaveLength(1);

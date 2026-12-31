@@ -156,7 +156,7 @@ describe("runSetup anti-silent-switch guard", () => {
     expect(res.body.message).toBe(res.body.error);
 
     // No fresh tables were silently created under the default prefix.
-    const db = env.DB as MockD1;
+    const db = env.DB as unknown as MockD1;
     expect(db.tables.has("enotify_users")).toBe(false);
   });
 
@@ -178,7 +178,7 @@ describe("runSetup anti-silent-switch guard", () => {
     expect(res.body.error).toContain("legacy schema without table prefix");
     expect(res.body.error).toContain("TABLE_PREFIX=none");
 
-    const db = env.DB as MockD1;
+    const db = env.DB as unknown as MockD1;
     expect(db.tables.has("enotify_users")).toBe(false);
   });
 
@@ -199,7 +199,7 @@ describe("runSetup anti-silent-switch guard", () => {
     expect(res.body.error).toContain("TABLE_PREFIX mismatch");
     expect(res.body.error).toContain("old_");
 
-    const db = env.DB as MockD1;
+    const db = env.DB as unknown as MockD1;
     expect(db.tables.has("users")).toBe(false);
   });
 
@@ -245,7 +245,7 @@ describe("runSetup anti-silent-switch guard", () => {
       ],
     });
 
-    const db = env.DB as MockD1;
+    const db = env.DB as unknown as MockD1;
     expect(db.tables.has("enotify_users")).toBe(true);
   });
 
@@ -276,7 +276,7 @@ describe("runSetup anti-silent-switch guard", () => {
       ],
     });
 
-    const db = env.DB as MockD1;
+    const db = env.DB as unknown as MockD1;
     expect(db.tables.has("enotify_users")).toBe(true);
     expect(db.tables.has("zeta_users")).toBe(true);
   });
@@ -289,7 +289,7 @@ describe("admin setup route surfaces prefix conflicts", () => {
       sub: "admin-1",
       sid: "sess-admin",
     });
-    await seedSession(env as Record<string, unknown>, "admin-1", "sess-admin");
+    await seedSession(env, "admin-1", "sess-admin");
     return request(app, env, "/api/admin/setup", {
       method: "POST",
       headers: cookieHeader(token),
@@ -306,7 +306,9 @@ describe("admin setup route surfaces prefix conflicts", () => {
     expect(res.status).toBe(409);
     expect(res.body.code).toBe("PREFIX_CONFLICT");
     expect(res.body.error).toBeTypeOf("string");
-    expect((env.DB as MockD1).tables.has("enotify_users")).toBe(false);
+    expect((env.DB as unknown as MockD1).tables.has("enotify_users")).toBe(
+      false,
+    );
   });
 
   it("reports the effective prefix on success", async () => {
@@ -337,6 +339,8 @@ describe("runSetup conflict result shape (direct call)", () => {
     });
 
     const result = await runSetup(env);
+    expect(result.success).toBe(false);
+    if (result.success) throw new Error("expected conflict result");
     expect(result).toEqual({
       success: false,
       code: "PREFIX_CONFLICT",
@@ -346,6 +350,8 @@ describe("runSetup conflict result shape (direct call)", () => {
       detectedPrefixes: ["old_"],
     });
     expect(result.error).toContain('e.g. "old_"');
-    expect((env.DB as MockD1).tables.has("enotify_users")).toBe(false);
+    expect((env.DB as unknown as MockD1).tables.has("enotify_users")).toBe(
+      false,
+    );
   });
 });

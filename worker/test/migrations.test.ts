@@ -252,6 +252,8 @@ describe("notification_configs slack_config migration", () => {
     });
 
     const third = await runSetup(makeEnv(d1));
+    expect(third.success).toBe(true);
+    if (!third.success) throw new Error("expected third runSetup to succeed");
     expect(third.migrations).toEqual([
       { name: "schema_v1", status: "skipped" },
       { name: "schema_v2", status: "skipped" },
@@ -442,6 +444,8 @@ describe("retired channel cleanup migration", () => {
     });
 
     const third = await runSetup(makeEnv(d1));
+    expect(third.success).toBe(true);
+    if (!third.success) throw new Error("expected third runSetup to succeed");
     expect(third.migrations).toEqual([
       { name: "schema_v1", status: "skipped" },
       { name: "schema_v2", status: "skipped" },

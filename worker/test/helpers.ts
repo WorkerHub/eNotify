@@ -2,11 +2,13 @@ import { Hono } from "hono";
 import { adminRoutes } from "../src/routes/admin";
 import { setupRoutes } from "../src/routes/setup";
 import { signJWT } from "../src/core/auth";
+import type { Env } from "../src/types";
 
 export const TEST_JWT_SECRET = "test-jwt-secret-0123456789abcdef";
 export const TEST_SETUP_SECRET = "test-setup-secret";
 
 export type TestEnv = Record<string, unknown>;
+export type AnyTestEnv = TestEnv | Env;
 
 export function makeEnv(overrides: TestEnv = {}): TestEnv {
   return {
@@ -29,7 +31,7 @@ export function makeApp(): Hono {
 
 export async function request(
   app: Hono,
-  env: TestEnv,
+  env: AnyTestEnv,
   path: string,
   init: RequestInit = {},
 ): Promise<{ status: number; body: any }> {
@@ -279,11 +281,11 @@ export async function makeToken(
 }
 
 export async function seedSession(
-  env: TestEnv,
+  env: AnyTestEnv,
   sub: string,
   sid = "session-1",
 ): Promise<void> {
-  const kv = env.KV as MockKV;
+  const kv = (env as TestEnv).KV as MockKV;
   kv.store.set(`ss:${sid}`, sub);
 }
 

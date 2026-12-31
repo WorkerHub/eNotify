@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { getMigrations } from "../src/lib/migrations";
 import { migrationsTable } from "../src/lib/migrations-runner";
@@ -74,6 +75,7 @@ function exists(d1: SqliteD1, name: string): boolean {
 }
 
 type ColumnInfo = {
+  cid?: number;
   name: string;
   type: string;
   notnull: number;
@@ -98,7 +100,7 @@ function snapshot(d1: SqliteD1): Record<string, unknown> {
 
 /** `worker/src/db/schema.sql` is the current, fully patched shape (no ledger). */
 const CURRENT_SCHEMA = readFileSync(
-  new URL("../src/db/schema.sql", import.meta.url),
+  fileURLToPath(new URL("../src/db/schema.sql", import.meta.url).href),
   "utf8",
 );
 
@@ -450,7 +452,9 @@ describe("fresh install through the ledger", () => {
 describe("schema_v1 structure parity with the pre-ledger install", () => {
   const fixture = JSON.parse(
     readFileSync(
-      new URL("./fixtures/schema-before-ledger.json", import.meta.url),
+      fileURLToPath(
+        new URL("./fixtures/schema-before-ledger.json", import.meta.url).href,
+      ),
       "utf8",
     ),
   ) as {

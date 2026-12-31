@@ -276,6 +276,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.0.0
         version: 5.20261129.1
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -5614,7 +5617,7 @@ snapshots:
 
   '@types/node-fetch@2.6.13':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 26.6.5
       form-data: 4.0.6
 
   '@types/node@18.19.130':

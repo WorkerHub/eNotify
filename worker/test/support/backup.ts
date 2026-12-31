@@ -7,15 +7,15 @@
  * defaults, constraints, foreign keys and batch atomicity honest instead of
  * testing a hand-written mock.
  */
-// @ts-expect-error node:sqlite ships with Node but is not in the Workers type set.
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import worker from "../../src/index";
 import { MockKV, TEST_JWT_SECRET, TEST_SETUP_SECRET } from "../helpers";
 import type { Env } from "../../src/types";
 
 const SCHEMA_TEMPLATE = readFileSync(
-  new URL("../../src/db/schema.sql", import.meta.url),
+  fileURLToPath(new URL("../../src/db/schema.sql", import.meta.url).href),
   "utf8",
 );
 
