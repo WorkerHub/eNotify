@@ -406,18 +406,21 @@ export function ItemListPage() {
         setConfirm(null);
         setRenewingId(item.id);
         try {
-          const res = await api.post<{ new_expiry_date: string }>(
-            `/items/${item.id}/renew`,
-            {
-              multiplier: 1,
-            },
-          );
+          const res = await api.post<{
+            new_expiry_date: string;
+            new_lunar_expiry_date?: string | null;
+          }>(`/items/${item.id}/renew`, {
+            multiplier: 1,
+          });
           setItems((prev) =>
             prev.map((s) =>
               s.id === item.id
                 ? {
                     ...s,
                     expiry_date: res.new_expiry_date,
+                    ...(res.new_lunar_expiry_date !== undefined
+                      ? { lunar_expiry_date: res.new_lunar_expiry_date }
+                      : {}),
                     last_payment_date: new Date().toISOString(),
                   }
                 : s,

@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Item } from "@/types";
 import { useAuth } from "@/hooks/useAuth";
-import { formatLunarDate, solarToLunar, lunarToSolar } from "@/lib/lunar";
+import { formatLunarDate } from "@/lib/lunar";
 import { ChannelSelector } from "@/components/ChannelSelector";
 import { NotificationHoursSelector } from "@/components/NotificationHoursSelector";
 import { TagCombobox } from "@/components/TagCombobox";
@@ -15,78 +15,10 @@ import { ErrorState } from "@/components/states";
 import { DueRing, DueCount } from "@/components/DueRing";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { Portal } from "@/components/Portal";
+import { CURRENCIES, computeDerivedExpiry } from "@/lib/itemDates";
+import { localToday } from "@/lib/utils";
 
-const CURRENCIES = [
-  "CNY",
-  "USD",
-  "EUR",
-  "GBP",
-  "JPY",
-  "HKD",
-  "TWD",
-  "KRW",
-  "TRY",
-];
-
-function getTodayStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function addPeriod(
-  date: string,
-  value: number,
-  unit: "day" | "week" | "month" | "year",
-): string {
-  const d = new Date(date + "T00:00:00Z");
-  if (unit === "day") {
-    d.setUTCDate(d.getUTCDate() + value);
-  } else if (unit === "week") {
-    d.setUTCDate(d.getUTCDate() + value * 7);
-  } else if (unit === "month") {
-    const origDay = d.getUTCDate();
-    d.setUTCMonth(d.getUTCMonth() + value);
-    if (d.getUTCDate() !== origDay) d.setUTCDate(0);
-  } else {
-    const origDay = d.getUTCDate();
-    d.setUTCFullYear(d.getUTCFullYear() + value);
-    if (d.getUTCDate() !== origDay) d.setUTCDate(0);
-  }
-  return d.toISOString().slice(0, 10);
-}
-
-function addLunarPeriod(
-  solarDate: string,
-  value: number,
-  unit: "day" | "week" | "month" | "year",
-): string | null {
-  if (unit === "day" || unit === "week")
-    return addPeriod(solarDate, value, unit);
-  const [y, m, d] = solarDate.split("-").map(Number);
-  const lunar = solarToLunar(y, m, d);
-  if (!lunar) return null;
-  let newYear = lunar.lunarYear;
-  let newMonth = lunar.month;
-  if (unit === "month") {
-    newMonth += value;
-    while (newMonth > 12) {
-      newMonth -= 12;
-      newYear++;
-    }
-  } else {
-    newYear += value;
-  }
-  // Try with original isLeap flag first, then fall back to non-leap
-  let solar = lunarToSolar(newYear, newMonth, lunar.day, lunar.isLeap);
-  if (!solar) solar = lunarToSolar(newYear, newMonth, lunar.day, false);
-  // If target month only has 29 days (day 30 doesn't exist), fall back to day 29
-  if (!solar && lunar.day === 30) {
-    solar = lunarToSolar(newYear, newMonth, 29, lunar.isLeap);
-    if (!solar) solar = lunarToSolar(newYear, newMonth, 29, false);
-  }
-  if (!solar) return null;
-  return `${solar.year}-${String(solar.month).padStart(2, "0")}-${String(solar.day).padStart(2, "0")}`;
-}
+const getTodayStr = localToday;
 
 interface FormData {
   name: string;
@@ -107,24 +39,26 @@ interface FormData {
   notification_hours: number[];
 }
 
-const DEFAULT: FormData = {
-  name: "",
-  item_kind: "regular",
-  item_mode: "cycle",
-  category: "",
-  start_date: getTodayStr(),
-  period_value: "1",
-  period_unit: "month",
-  reminder_value: "7",
-  reminder_unit: "day",
-  amount: "",
-  currency: "CNY",
-  auto_renew: true,
-  calendar_mode: "solar",
-  notes: "",
-  channels: [],
-  notification_hours: [],
-};
+function createDefaultForm(currency: string): FormData {
+  return {
+    name: "",
+    item_kind: "regular",
+    item_mode: "cycle",
+    category: "",
+    start_date: getTodayStr(),
+    period_value: "1",
+    period_unit: "month",
+    reminder_value: "7",
+    reminder_unit: "day",
+    amount: "",
+    currency,
+    auto_renew: true,
+    calendar_mode: "solar",
+    notes: "",
+    channels: [],
+    notification_hours: [],
+  };
+}
 
 function Field({
   label,
@@ -206,10 +140,9 @@ export function ItemNewPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [form, setForm] = useState<FormData>({
-    ...DEFAULT,
-    currency: user?.base_currency || "CNY",
-  });
+  const [form, setForm] = useState<FormData>(() =>
+    createDefaultForm(user?.base_currency || "CNY"),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -243,58 +176,14 @@ export function ItemNewPage() {
     setForm((prev) => ({ ...prev, [key]: val }));
 
   const derivedExpiry = useMemo(() => {
-    if (!form.start_date) return null;
-    const pv = Number(form.period_value) || 1;
-    const today = getTodayStr();
-
-    if (form.calendar_mode === "both") {
-      // Solar and lunar tracks advance independently from start_date
-      let solarDate = addPeriod(form.start_date, pv, form.period_unit);
-      while (solarDate < today) {
-        solarDate = addPeriod(solarDate, pv, form.period_unit);
-      }
-
-      let lunarDate = addLunarPeriod(form.start_date, pv, form.period_unit);
-      while (lunarDate && lunarDate < today) {
-        lunarDate =
-          addLunarPeriod(lunarDate, pv, form.period_unit) ??
-          addPeriod(lunarDate, pv, form.period_unit);
-      }
-
-      const stored =
-        lunarDate && lunarDate <= solarDate ? lunarDate : solarDate;
-      return { solar: solarDate, lunarDate, stored };
-    }
-
-    if (form.calendar_mode === "lunar") {
-      let lunarDate =
-        addLunarPeriod(form.start_date, pv, form.period_unit) ??
-        addPeriod(form.start_date, pv, form.period_unit);
-      let iter = 0;
-      while (lunarDate < today && iter < 1000) {
-        lunarDate =
-          addLunarPeriod(lunarDate, pv, form.period_unit) ??
-          addPeriod(lunarDate, pv, form.period_unit);
-        iter++;
-      }
-      return {
-        solar: lunarDate,
-        lunarDate: null as string | null,
-        stored: lunarDate,
-      };
-    }
-
-    let solarDate = addPeriod(form.start_date, pv, form.period_unit);
-    let iter = 0;
-    while (solarDate < today && iter < 1000) {
-      solarDate = addPeriod(solarDate, pv, form.period_unit);
-      iter++;
-    }
-    return {
-      solar: solarDate,
-      lunarDate: null as string | null,
-      stored: solarDate,
-    };
+    const res = computeDerivedExpiry(
+      form.start_date,
+      Number(form.period_value),
+      form.period_unit,
+      form.calendar_mode,
+    );
+    if (!res) return null;
+    return { solar: res.solar, lunarDate: res.lunar, stored: res.stored };
   }, [
     form.start_date,
     form.period_value,
@@ -302,23 +191,27 @@ export function ItemNewPage() {
     form.calendar_mode,
   ]);
 
-  const buildPayload = () => ({
-    ...form,
-    expiry_date: derivedExpiry!.solar,
-    lunar_expiry_date:
-      form.calendar_mode === "both" ? derivedExpiry!.lunarDate : null,
-    period_value: Number(form.period_value) || 1,
-    reminder_value: Number(form.reminder_value) || 7,
-    amount:
-      form.item_kind === "subscription" && form.amount
-        ? Number(form.amount)
-        : null,
-    start_date: form.start_date || null,
-    auto_renew: form.auto_renew ? 1 : 0,
-    calendar_mode: form.calendar_mode,
-    channels: form.channels,
-    notification_hours: form.notification_hours,
-  });
+  const buildPayload = () => {
+    const parsedReminder =
+      form.reminder_value === "" ? 7 : Number(form.reminder_value);
+    return {
+      ...form,
+      expiry_date: derivedExpiry!.solar,
+      lunar_expiry_date:
+        form.calendar_mode === "both" ? derivedExpiry!.lunarDate : null,
+      period_value: Math.max(1, Number(form.period_value) || 1),
+      reminder_value: Number.isFinite(parsedReminder) ? parsedReminder : 7,
+      amount:
+        form.item_kind === "subscription" && form.amount
+          ? Number(form.amount)
+          : null,
+      start_date: form.start_date || null,
+      auto_renew: form.auto_renew ? 1 : 0,
+      calendar_mode: form.calendar_mode,
+      channels: form.channels,
+      notification_hours: form.notification_hours,
+    };
+  };
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -348,7 +241,11 @@ export function ItemNewPage() {
         setError("");
         try {
           const created = await api.post<Item>("/items", buildPayload());
-          await api.post(`/items/${created.id}/test-notify`);
+          try {
+            await api.post(`/items/${created.id}/test-notify`);
+          } catch {
+            // Item is already persisted — navigate to it so retries don't create duplicates
+          }
           navigate(`/items/${created.id}`);
         } catch (e: any) {
           setError(e.message);

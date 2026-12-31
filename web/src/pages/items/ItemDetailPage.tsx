@@ -23,82 +23,15 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DueRing, DueCount } from "@/components/DueRing";
 import { Skeleton, ErrorState } from "@/components/states";
 import { Portal } from "@/components/Portal";
-import { cn, daysUntil } from "@/lib/utils";
+import { cn, daysUntil, localToday } from "@/lib/utils";
 import type { Item, Payment } from "@/types";
-import { formatLunarDate, solarToLunar, lunarToSolar } from "@/lib/lunar";
+import { formatLunarDate } from "@/lib/lunar";
+import { CURRENCIES, computeDerivedExpiry } from "@/lib/itemDates";
 import { ChannelSelector } from "@/components/ChannelSelector";
 import { NotificationHoursSelector } from "@/components/NotificationHoursSelector";
 import { TagCombobox } from "@/components/TagCombobox";
 
-const CURRENCIES = [
-  "CNY",
-  "USD",
-  "EUR",
-  "GBP",
-  "JPY",
-  "HKD",
-  "TWD",
-  "KRW",
-  "TRY",
-];
-
-function getTodayStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function addPeriod(
-  date: string,
-  value: number,
-  unit: "day" | "week" | "month" | "year",
-): string {
-  const d = new Date(date + "T00:00:00Z");
-  if (unit === "day") {
-    d.setUTCDate(d.getUTCDate() + value);
-  } else if (unit === "week") {
-    d.setUTCDate(d.getUTCDate() + value * 7);
-  } else if (unit === "month") {
-    const origDay = d.getUTCDate();
-    d.setUTCMonth(d.getUTCMonth() + value);
-    if (d.getUTCDate() !== origDay) d.setUTCDate(0);
-  } else {
-    const origDay = d.getUTCDate();
-    d.setUTCFullYear(d.getUTCFullYear() + value);
-    if (d.getUTCDate() !== origDay) d.setUTCDate(0);
-  }
-  return d.toISOString().slice(0, 10);
-}
-
-function addLunarPeriod(
-  solarDate: string,
-  value: number,
-  unit: "day" | "week" | "month" | "year",
-): string | null {
-  if (unit === "day" || unit === "week")
-    return addPeriod(solarDate, value, unit);
-  const [y, m, d] = solarDate.split("-").map(Number);
-  const lunar = solarToLunar(y, m, d);
-  if (!lunar) return null;
-  let newYear = lunar.lunarYear;
-  let newMonth = lunar.month;
-  if (unit === "month") {
-    newMonth += value;
-    while (newMonth > 12) {
-      newMonth -= 12;
-      newYear++;
-    }
-  } else {
-    newYear += value;
-  }
-  let solar = lunarToSolar(newYear, newMonth, lunar.day, lunar.isLeap);
-  if (!solar) solar = lunarToSolar(newYear, newMonth, lunar.day, false);
-  if (!solar && lunar.day === 30) {
-    solar = lunarToSolar(newYear, newMonth, 29, lunar.isLeap);
-    if (!solar) solar = lunarToSolar(newYear, newMonth, 29, false);
-  }
-  if (!solar) return null;
-  return `${solar.year}-${String(solar.month).padStart(2, "0")}-${String(solar.day).padStart(2, "0")}`;
-}
+const getTodayStr = localToday;
 
 const INPUT =
   "w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow";
@@ -306,6 +239,8 @@ export function ItemDetailPage() {
         category: item.category,
         start_date: item.start_date,
         expiry_date: item.expiry_date,
+        lunar_expiry_date:
+          item.calendar_mode === "both" ? item.lunar_expiry_date : null,
         period_value: item.period_value,
         period_unit: item.period_unit,
         reminder_unit: item.reminder_unit,
@@ -329,49 +264,17 @@ export function ItemDetailPage() {
   };
 
   const handleRecalcExpiry = () => {
-    if (!item?.start_date) return;
-    const pv = item.period_value || 1;
-    const today = getTodayStr();
-
+    if (!item) return;
+    const derived = computeDerivedExpiry(
+      item.start_date,
+      Number(item.period_value),
+      item.period_unit,
+      item.calendar_mode,
+    );
+    if (!derived) return;
+    setField("expiry_date", derived.solar);
     if (item.calendar_mode === "both") {
-      // Solar and lunar tracks advance independently from start_date
-      let solarDate = addPeriod(item.start_date, pv, item.period_unit);
-      while (solarDate < today) {
-        solarDate = addPeriod(solarDate, pv, item.period_unit);
-      }
-
-      let lunarDate = addLunarPeriod(item.start_date, pv, item.period_unit);
-      while (lunarDate && lunarDate < today) {
-        lunarDate =
-          addLunarPeriod(lunarDate, pv, item.period_unit) ??
-          addPeriod(lunarDate, pv, item.period_unit);
-      }
-
-      setField("expiry_date", solarDate);
-      setField(
-        "lunar_expiry_date",
-        lunarDate && lunarDate <= solarDate ? lunarDate : null,
-      );
-    } else if (item.calendar_mode === "lunar") {
-      let lunarDate =
-        addLunarPeriod(item.start_date, pv, item.period_unit) ??
-        addPeriod(item.start_date, pv, item.period_unit);
-      let iter = 0;
-      while (lunarDate < today && iter < 1000) {
-        lunarDate =
-          addLunarPeriod(lunarDate, pv, item.period_unit) ??
-          addPeriod(lunarDate, pv, item.period_unit);
-        iter++;
-      }
-      setField("expiry_date", lunarDate);
-    } else {
-      let solarDate = addPeriod(item.start_date, pv, item.period_unit);
-      let iter = 0;
-      while (solarDate < today && iter < 1000) {
-        solarDate = addPeriod(solarDate, pv, item.period_unit);
-        iter++;
-      }
-      setField("expiry_date", solarDate);
+      setField("lunar_expiry_date", derived.lunar);
     }
   };
 
@@ -400,17 +303,25 @@ export function ItemDetailPage() {
         setConfirm(null);
         setRenewing(true);
         try {
-          const res = await api.post<{ new_expiry_date: string }>(
-            `/items/${id}/renew`,
-            {
-              amount: renewAmount ? Number(renewAmount) : undefined,
-              date: renewDate || undefined,
-              multiplier: Number(renewMultiplier) || 1,
-              note: renewNote || undefined,
-            },
-          );
+          const res = await api.post<{
+            new_expiry_date: string;
+            new_lunar_expiry_date?: string | null;
+          }>(`/items/${id}/renew`, {
+            amount: renewAmount ? Number(renewAmount) : undefined,
+            date: renewDate || undefined,
+            multiplier: Number(renewMultiplier) || 1,
+            note: renewNote || undefined,
+          });
           setItem((prev) =>
-            prev ? { ...prev, expiry_date: res.new_expiry_date } : prev,
+            prev
+              ? {
+                  ...prev,
+                  expiry_date: res.new_expiry_date,
+                  ...(res.new_lunar_expiry_date !== undefined
+                    ? { lunar_expiry_date: res.new_lunar_expiry_date }
+                    : {}),
+                }
+              : prev,
           );
           const updated = await api.get<Payment[]>(`/items/${id}/payments`);
           setPayments(updated);
@@ -460,19 +371,22 @@ export function ItemDetailPage() {
         setConfirm(null);
         setResetting(true);
         try {
-          const res = await api.post<{ new_expiry_date: string }>(
-            `/items/${id}/reset`,
-            {
-              amount: renewAmount ? Number(renewAmount) : undefined,
-              date: renewDate || undefined,
-              note: renewNote || undefined,
-            },
-          );
+          const res = await api.post<{
+            new_expiry_date: string;
+            new_lunar_expiry_date?: string | null;
+          }>(`/items/${id}/reset`, {
+            amount: renewAmount ? Number(renewAmount) : undefined,
+            date: renewDate || undefined,
+            note: renewNote || undefined,
+          });
           setItem((prev) =>
             prev
               ? {
                   ...prev,
                   expiry_date: res.new_expiry_date,
+                  ...(res.new_lunar_expiry_date !== undefined
+                    ? { lunar_expiry_date: res.new_lunar_expiry_date }
+                    : {}),
                   last_payment_date: new Date().toISOString(),
                 }
               : prev,
@@ -549,65 +463,44 @@ export function ItemDetailPage() {
 
   // Auto-recalculate expiry dates when start_date / period changes in lunar/both mode
   const derivedExpiry = useMemo(() => {
-    if (!item?.start_date) return null;
-    const pv = item.period_value || 1;
-    const today = getTodayStr();
-
-    if (item.calendar_mode === "both") {
-      let solarDate = addPeriod(item.start_date, pv, item.period_unit);
-      while (solarDate < today)
-        solarDate = addPeriod(solarDate, pv, item.period_unit);
-
-      let lunarDate = addLunarPeriod(item.start_date, pv, item.period_unit);
-      while (lunarDate && lunarDate < today) {
-        lunarDate =
-          addLunarPeriod(lunarDate, pv, item.period_unit) ??
-          addPeriod(lunarDate, pv, item.period_unit);
-      }
-
-      return { solar: solarDate, lunar: lunarDate };
-    }
-
-    if (item.calendar_mode === "lunar") {
-      let lunarDate =
-        addLunarPeriod(item.start_date, pv, item.period_unit) ??
-        addPeriod(item.start_date, pv, item.period_unit);
-      while (lunarDate < today) {
-        lunarDate =
-          addLunarPeriod(lunarDate, pv, item.period_unit) ??
-          addPeriod(lunarDate, pv, item.period_unit);
-      }
-      return { solar: lunarDate, lunar: null as string | null };
-    }
-
-    let solarDate = addPeriod(item.start_date, pv, item.period_unit);
-    while (solarDate < today)
-      solarDate = addPeriod(solarDate, pv, item.period_unit);
-    return { solar: solarDate, lunar: null as string | null };
+    if (!item) return null;
+    return computeDerivedExpiry(
+      item.start_date,
+      Number(item.period_value),
+      item.period_unit,
+      item.calendar_mode,
+    );
   }, [
+    item,
     item?.start_date,
     item?.period_value,
     item?.period_unit,
     item?.calendar_mode,
   ]);
 
+  const scheduleKey = item
+    ? `${item.id}|${item.start_date ?? ""}|${item.period_value}|${item.period_unit}|${item.calendar_mode}`
+    : "";
+  const lastScheduleKeyRef = useRef<string>("");
+
   useEffect(() => {
     if (!item || !derivedExpiry) return;
-    // Only auto-sync in both/lunar mode; in solar mode the user may freely edit expiry_date
-    if (item.calendar_mode === "both") {
-      if (item.expiry_date !== derivedExpiry.solar)
-        setField("expiry_date", derivedExpiry.solar);
-      const expectedLunar =
-        derivedExpiry.lunar && derivedExpiry.lunar <= derivedExpiry.solar
-          ? derivedExpiry.lunar
-          : null;
-      if (item.lunar_expiry_date !== expectedLunar)
-        setField("lunar_expiry_date", expectedLunar);
-    } else if (item.calendar_mode === "lunar") {
-      if (item.expiry_date !== derivedExpiry.solar)
-        setField("expiry_date", derivedExpiry.solar);
+    // Record initial loaded schedule without overwriting stored dates;
+    // only auto-sync when the user changes start_date/period/calendar_mode.
+    if (!lastScheduleKeyRef.current) {
+      lastScheduleKeyRef.current = scheduleKey;
+      return;
     }
-  }, [item, derivedExpiry, setField]);
+    if (lastScheduleKeyRef.current === scheduleKey) return;
+    lastScheduleKeyRef.current = scheduleKey;
+
+    if (item.calendar_mode === "both") {
+      setField("expiry_date", derivedExpiry.solar);
+      setField("lunar_expiry_date", derivedExpiry.lunar);
+    } else if (item.calendar_mode === "lunar") {
+      setField("expiry_date", derivedExpiry.solar);
+    }
+  }, [item, derivedExpiry, scheduleKey, setField]);
 
   if (loading) {
     return (
