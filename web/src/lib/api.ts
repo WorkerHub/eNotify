@@ -29,11 +29,15 @@ function isPublicAuthPath(path: string): boolean {
 }
 
 async function doRefresh(): Promise<boolean> {
-  const res = await fetch(`${BASE_URL}/auth/refresh`, {
-    method: "POST",
-    credentials: "include",
-  });
-  return res.ok;
+  try {
+    const res = await fetch(`${BASE_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function parseBody<T>(response: Response): Promise<T> {
@@ -72,14 +76,18 @@ async function requestResponse(
 
   if (response.status === 401 && isPublicAuthPath(path)) {
     const body = await response.json().catch(() => ({ error: "Unauthorized" }));
-    throw new ApiError(401, body.error || "Unauthorized");
+    throw new ApiError(
+      401,
+      body.error || "Unauthorized",
+      body.code,
+      body.details,
+    );
   }
 
   if (response.status === 401) {
-    if (skipRedirect) {
-      throw new ApiError(401, "Unauthorized");
-    }
-
+    // Always attempt refresh once for non-public endpoints (including /me on
+    // startup with skipRedirect: true) so valid 7-day refresh cookies survive
+    // access_token expiration. `skipRedirect` only suppresses navigation.
     if (!refreshPromise) {
       refreshPromise = doRefresh().finally(() => {
         refreshPromise = null;
@@ -95,7 +103,7 @@ async function requestResponse(
       });
       if (retryRes.ok) return retryRes;
       if (retryRes.status === 401) {
-        window.location.href = "/login";
+        if (!skipRedirect) window.location.href = "/login";
         throw new ApiError(401, "Unauthorized");
       }
       const retryBody = await retryRes
@@ -109,7 +117,7 @@ async function requestResponse(
       );
     }
 
-    window.location.href = "/login";
+    if (!skipRedirect) window.location.href = "/login";
     throw new ApiError(401, "Unauthorized");
   }
 
@@ -136,29 +144,45 @@ async function request<T>(
 }
 
 export const api = {
-  get: <T>(path: string, opts?: { skipRedirect?: boolean }) =>
-    request<T>(path, opts),
-  post: <T>(path: string, data?: unknown, opts?: { skipRedirect?: boolean }) =>
+  get: <T>(
+    path: string,
+    opts?: { skipRedirect?: boolean; signal?: AbortSignal },
+  ) => request<T>(path, opts),
+  post: <T>(
+    path: string,
+    data?: unknown,
+    opts?: { skipRedirect?: boolean; signal?: AbortSignal },
+  ) =>
     request<T>(path, {
       method: "POST",
-      body: data ? JSON.stringify(data) : undefined,
+      body: data !== undefined ? JSON.stringify(data) : undefined,
       ...opts,
     }),
   /** POST returning the unparsed `Response` (file downloads, streams). */
-  postRaw: (path: string, data?: unknown, opts?: { skipRedirect?: boolean }) =>
+  postRaw: (
+    path: string,
+    data?: unknown,
+    opts?: { skipRedirect?: boolean; signal?: AbortSignal },
+  ) =>
     requestResponse(path, {
       method: "POST",
-      body: data ? JSON.stringify(data) : undefined,
+      body: data !== undefined ? JSON.stringify(data) : undefined,
       ...opts,
     }),
-  put: <T>(path: string, data?: unknown, opts?: { skipRedirect?: boolean }) =>
+  put: <T>(
+    path: string,
+    data?: unknown,
+    opts?: { skipRedirect?: boolean; signal?: AbortSignal },
+  ) =>
     request<T>(path, {
       method: "PUT",
-      body: data ? JSON.stringify(data) : undefined,
+      body: data !== undefined ? JSON.stringify(data) : undefined,
       ...opts,
     }),
-  delete: <T>(path: string, opts?: { skipRedirect?: boolean }) =>
-    request<T>(path, { method: "DELETE", ...opts }),
+  delete: <T>(
+    path: string,
+    opts?: { skipRedirect?: boolean; signal?: AbortSignal },
+  ) => request<T>(path, { method: "DELETE", ...opts }),
 };
 
 // Public setup endpoints (no auth): use raw fetch because /api/setup requires the

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 
@@ -18,12 +18,16 @@ export function PasswordPromptDialog({
   const { t } = useTranslation();
   const [password, setPassword] = useState("");
 
-  const trapRef = useFocusTrap<HTMLFormElement>(open, onCancel);
-
   const close = () => {
     setPassword("");
     onCancel();
   };
+
+  useEffect(() => {
+    if (!open) setPassword("");
+  }, [open]);
+
+  const trapRef = useFocusTrap<HTMLFormElement>(open, close);
 
   if (!open) return null;
 

@@ -42,32 +42,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
 
     const applyTheme = (t: Theme) => {
-      if (t === "system") {
-        const isDark = window.matchMedia(
-          "(prefers-color-scheme: dark)",
-        ).matches;
-        root.classList.toggle("dark", isDark);
-        setResolvedTheme(isDark ? "dark" : "light");
-      } else {
-        root.classList.toggle("dark", t === "dark");
-        setResolvedTheme(t);
+      const isDark =
+        t === "system"
+          ? window.matchMedia("(prefers-color-scheme: dark)").matches
+          : t === "dark";
+      root.classList.toggle("dark", isDark);
+      setResolvedTheme(isDark ? "dark" : "light");
+
+      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+      if (metaThemeColor) {
+        metaThemeColor.setAttribute(
+          "content",
+          isDark ? META_THEME_COLOR.dark : META_THEME_COLOR.light,
+        );
       }
     };
 
     applyTheme(theme);
-
-    // Update mobile status bar theme-color meta tag
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      const isDark =
-        theme === "system"
-          ? window.matchMedia("(prefers-color-scheme: dark)").matches
-          : theme === "dark";
-      metaThemeColor.setAttribute(
-        "content",
-        isDark ? META_THEME_COLOR.dark : META_THEME_COLOR.light,
-      );
-    }
 
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = () => {

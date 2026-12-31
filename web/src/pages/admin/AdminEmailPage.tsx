@@ -74,13 +74,11 @@ export function AdminEmailPage() {
         if (s.smtp_config) {
           try {
             const parsed = JSON.parse(s.smtp_config);
-            const hasPassword = parsed.password && parsed.password !== "";
             setSmtp({
               ...DEFAULT_SMTP,
               ...parsed,
               password: "",
-              _hasExisting: hasPassword,
-            } as any);
+            });
           } catch {
             // ignore
           }
@@ -88,13 +86,11 @@ export function AdminEmailPage() {
         if (s.resend_config) {
           try {
             const parsed = JSON.parse(s.resend_config);
-            const hasKey = parsed.api_key && parsed.api_key !== "";
             setResend({
               ...DEFAULT_RESEND,
               ...parsed,
               api_key: "",
-              _hasExisting: hasKey,
-            } as any);
+            });
           } catch {
             // ignore
           }
@@ -119,17 +115,15 @@ export function AdminEmailPage() {
     const payload: Record<string, string> = { email_provider: emailProvider };
 
     if (emailProvider === "smtp") {
-      const smtpPayload: Record<string, any> = {
+      const smtpPayload: Record<string, unknown> = {
         ...smtp,
         port: Number(smtp.port) || 587,
       };
-      delete smtpPayload._hasExisting;
       if (!smtpPayload.password) delete smtpPayload.password;
       payload.smtp_config = JSON.stringify(smtpPayload);
     }
     if (emailProvider === "resend") {
-      const resendPayload: Record<string, any> = { ...resend };
-      delete resendPayload._hasExisting;
+      const resendPayload: Record<string, unknown> = { ...resend };
       if (!resendPayload.api_key) delete resendPayload.api_key;
       payload.resend_config = JSON.stringify(resendPayload);
     }

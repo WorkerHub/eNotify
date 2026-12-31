@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
-import pkg from "../package.json";
+import pkg from "../package.json" with { type: "json" };
 
 export default defineConfig({
   plugins: [
@@ -48,16 +48,14 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,wasm,woff,woff2,json}"],
         navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api\//, /^\/_waker\//],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
+            // Never cache authenticated API responses in Cache Storage —
+            // stale user/admin data could leak across logout or offline fallbacks.
             urlPattern: /^https?:\/\/.*\/api\/.*/i,
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "api-cache",
-              networkTimeoutSeconds: 10,
-              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 },
-            },
+            handler: "NetworkOnly",
           },
         ],
       },
@@ -68,7 +66,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
   server: {

@@ -460,38 +460,50 @@ export function HistoryPage() {
                   {day}
                 </h2>
                 {rows.map((g) => (
-                  <button
-                    type="button"
+                  <div
                     key={g.id}
-                    className="bg-card rounded-xl border p-4 space-y-2 cursor-pointer active:bg-muted/30 transition-colors w-full min-w-0"
-                    onClick={() => setSelected(g)}
+                    className="bg-card rounded-xl border p-4 space-y-2 transition-colors w-full min-w-0"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <p className="truncate text-sm font-medium">
-                            {g.title}
-                          </p>
-                          <SourceBadge source={g.trigger_source} />
+                    <button
+                      type="button"
+                      className="w-full text-left space-y-2 cursor-pointer active:opacity-80"
+                      onClick={() => setSelected(g)}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <p className="truncate text-sm font-medium">
+                              {g.title}
+                            </p>
+                            <SourceBadge source={g.trigger_source} />
+                          </div>
+                          {g.item_name && (
+                            <p className="text-xs text-muted-foreground">
+                              {g.item_name}
+                            </p>
+                          )}
                         </div>
-                        {g.item_name && (
-                          <p className="text-xs text-muted-foreground">
-                            {g.item_name}
-                          </p>
+                        {g.allSuccess ? (
+                          <span className="inline-flex items-center gap-1 text-xs text-success bg-success/10 px-2 py-0.5 rounded-full shrink-0">
+                            <CheckCircle className="w-3 h-3" />
+                            {t("history.success")}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs text-destructive bg-destructive/10 px-2 py-0.5 rounded-full shrink-0">
+                            <XCircle className="w-3 h-3" />
+                            {t("history.failed")}
+                          </span>
                         )}
                       </div>
-                      {g.allSuccess ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-success bg-success/10 px-2 py-0.5 rounded-full shrink-0">
-                          <CheckCircle className="w-3 h-3" />
-                          {t("history.success")}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-destructive bg-destructive/10 px-2 py-0.5 rounded-full shrink-0">
-                          <XCircle className="w-3 h-3" />
-                          {t("history.failed")}
-                        </span>
+                      {g.channels.some((c) => c.error) && (
+                        <p className="text-xs text-destructive truncate">
+                          {g.channels
+                            .filter((c) => c.error)
+                            .map((c) => `${c.channel}: ${c.error}`)
+                            .join("; ")}
+                        </p>
                       )}
-                    </div>
+                    </button>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap gap-1">
                         {g.channels.map((c) => (
@@ -517,15 +529,7 @@ export function HistoryPage() {
                         </button>
                       </div>
                     </div>
-                    {g.channels.some((c) => c.error) && (
-                      <p className="text-xs text-destructive truncate">
-                        {g.channels
-                          .filter((c) => c.error)
-                          .map((c) => `${c.channel}: ${c.error}`)
-                          .join("; ")}
-                      </p>
-                    )}
-                  </button>
+                  </div>
                 ))}
               </div>
             ))}

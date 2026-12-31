@@ -60,7 +60,7 @@ export function SetupPage() {
   };
 
   const toggleLang = () => {
-    i18n.changeLanguage(i18n.language === "zh" ? "en" : "zh");
+    i18n.changeLanguage(i18n.language.startsWith("zh") ? "en" : "zh");
   };
 
   return (

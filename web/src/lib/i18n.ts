@@ -20,4 +20,12 @@ i18n
     },
   });
 
+const syncHtmlLang = (lng: string) => {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = lng.startsWith("zh") ? "zh-CN" : "en";
+  }
+};
+syncHtmlLang(i18n.language || "en");
+i18n.on("languageChanged", syncHtmlLang);
+
 export default i18n;

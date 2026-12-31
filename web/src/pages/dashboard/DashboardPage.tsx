@@ -1,5 +1,6 @@
-import { useEffect, useState, type ElementType } from "react";
+import { useCallback, useEffect, useState, type ElementType } from "react";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "@/hooks/useAuth";
 import {
   TrendingUp,
   TrendingDown,
@@ -173,29 +174,48 @@ function LedgerRow({
   );
 }
 
-// Module-level cache so re-visiting the dashboard shows data instantly
-let cachedStats: DashboardStats | null = null;
+// Module-level cache scoped to the active user/impersonation key so switching
+// accounts, logging out, or impersonating never leaks another user's stats.
+let cachedStatsEntry: { key: string; stats: DashboardStats } | null = null;
+
+function getDashboardCacheKey(userId: string | undefined): string {
+  const impersonateId =
+    typeof sessionStorage !== "undefined"
+      ? sessionStorage.getItem("impersonate_user_id") || ""
+      : "";
+  return `${userId ?? ""}:${impersonateId}`;
+}
 
 export function DashboardPage() {
   const { t } = useTranslation();
-  const [stats, setStats] = useState<DashboardStats | null>(cachedStats);
-  const [loading, setLoading] = useState(!cachedStats);
+  const { user } = useAuth();
+  const cacheKey = getDashboardCacheKey(user?.id);
+  const initialStats =
+    cachedStatsEntry?.key === cacheKey ? cachedStatsEntry.stats : null;
+  const [stats, setStats] = useState<DashboardStats | null>(initialStats);
+  const [loading, setLoading] = useState(!initialStats);
   const [error, setError] = useState("");
 
-  const load = () => {
+  const load = useCallback(() => {
     setError("");
+    const currentKey = getDashboardCacheKey(user?.id);
+    if (cachedStatsEntry?.key !== currentKey) {
+      setStats(null);
+      setLoading(true);
+    }
     api
       .get<DashboardStats>("/dashboard/stats")
       .then((data) => {
-        cachedStats = data;
+        cachedStatsEntry = { key: currentKey, stats: data };
         setStats(data);
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  };
+  }, [user?.id]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   if (loading) {
     return (

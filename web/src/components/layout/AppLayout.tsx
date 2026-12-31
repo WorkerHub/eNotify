@@ -18,6 +18,7 @@ import {
 import { useState, useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { usePWAUpdate } from "@/hooks/usePWAUpdate";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { DashboardPage } from "@/pages/dashboard/DashboardPage";
 import { ItemListPage } from "@/pages/items/ItemListPage";
 import { ChannelPage } from "@/pages/channels/ChannelPage";
@@ -117,6 +118,7 @@ export function AppLayout() {
   const { user, logout, refreshUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isMobile = useIsMobile();
   const { needRefresh, update, dismiss } = usePWAUpdate();
   const [impersonating, setImpersonating] = useState(
     () => !!sessionStorage.getItem("impersonate_user_id"),
@@ -278,58 +280,62 @@ export function AppLayout() {
         )}
 
         <div className="px-4 pt-6 pb-4 md:px-6 md:pt-8 md:pb-6 max-w-5xl mx-auto">
-          {/* Desktop: always use Outlet (keyed → page entrance re-runs per route) */}
-          <div key={location.pathname} className="hidden md:block motion-enter">
-            <Outlet />
-          </div>
-          {/* Mobile: KeepAlive for tab pages, Outlet for non-tab pages */}
-          <div className="md:hidden">
-            {isTabPath ? (
-              <>
-                <div
-                  style={{
-                    display: location.pathname === "/" ? "block" : "none",
-                  }}
-                >
-                  {visitedTabs.has("/") && <DashboardPage />}
+          {!isMobile ? (
+            /* Desktop: always use Outlet (keyed → page entrance re-runs per route) */
+            <div key={location.pathname} className="motion-enter">
+              <Outlet />
+            </div>
+          ) : (
+            /* Mobile: KeepAlive for tab pages, Outlet for non-tab pages */
+            <div>
+              {isTabPath ? (
+                <>
+                  <div
+                    style={{
+                      display: location.pathname === "/" ? "block" : "none",
+                    }}
+                  >
+                    {visitedTabs.has("/") && <DashboardPage />}
+                  </div>
+                  <div
+                    style={{
+                      display:
+                        location.pathname === "/items" ? "block" : "none",
+                    }}
+                  >
+                    {visitedTabs.has("/items") && <ItemListPage />}
+                  </div>
+                  <div
+                    style={{
+                      display:
+                        location.pathname === "/channels" ? "block" : "none",
+                    }}
+                  >
+                    {visitedTabs.has("/channels") && <ChannelPage />}
+                  </div>
+                  <div
+                    style={{
+                      display:
+                        location.pathname === "/history" ? "block" : "none",
+                    }}
+                  >
+                    {visitedTabs.has("/history") && <HistoryPage />}
+                  </div>
+                  <div
+                    style={{
+                      display: location.pathname === "/me" ? "block" : "none",
+                    }}
+                  >
+                    {visitedTabs.has("/me") && <MePage />}
+                  </div>
+                </>
+              ) : (
+                <div key={location.pathname} className="motion-enter">
+                  <Outlet />
                 </div>
-                <div
-                  style={{
-                    display: location.pathname === "/items" ? "block" : "none",
-                  }}
-                >
-                  {visitedTabs.has("/items") && <ItemListPage />}
-                </div>
-                <div
-                  style={{
-                    display:
-                      location.pathname === "/channels" ? "block" : "none",
-                  }}
-                >
-                  {visitedTabs.has("/channels") && <ChannelPage />}
-                </div>
-                <div
-                  style={{
-                    display:
-                      location.pathname === "/history" ? "block" : "none",
-                  }}
-                >
-                  {visitedTabs.has("/history") && <HistoryPage />}
-                </div>
-                <div
-                  style={{
-                    display: location.pathname === "/me" ? "block" : "none",
-                  }}
-                >
-                  {visitedTabs.has("/me") && <MePage />}
-                </div>
-              </>
-            ) : (
-              <div key={location.pathname} className="motion-enter">
-                <Outlet />
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       </main>
 

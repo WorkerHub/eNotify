@@ -4,6 +4,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   type ReactNode,
 } from "react";
 import { api } from "@/lib/api";
@@ -62,33 +63,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
-  const login = async (
-    email: string,
-    password: string,
-  ): Promise<LoginResponse> => {
-    const res = await api.post<LoginResponse>("/auth/login", {
-      email,
-      password,
-    });
-    if (res.success && !res.requires2fa) {
-      await refreshUser();
-    } else if (res.success && res.user) {
-      setUser(res.user as User);
-    }
-    return res;
-  };
+  const login = useCallback(
+    async (email: string, password: string): Promise<LoginResponse> => {
+      const res = await api.post<LoginResponse>("/auth/login", {
+        email,
+        password,
+      });
+      if (res.success && !res.requires2fa) {
+        await refreshUser();
+      } else if (res.success && res.user) {
+        setUser(res.user as User);
+      }
+      return res;
+    },
+    [refreshUser],
+  );
 
-  const register = async (
-    email: string,
-    password: string,
-  ): Promise<RegisterResponse> => {
-    return await api.post<RegisterResponse>("/auth/register", {
-      email,
-      password,
-    });
-  };
+  const register = useCallback(
+    async (email: string, password: string): Promise<RegisterResponse> => {
+      return await api.post<RegisterResponse>("/auth/register", {
+        email,
+        password,
+      });
+    },
+    [],
+  );
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await api.post("/auth/logout");
     } catch {
@@ -96,16 +97,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     sessionStorage.removeItem("impersonate_user_id");
     window.dispatchEvent(new Event("impersonation-change"));
+    if (typeof caches !== "undefined") {
+      caches.delete("api-cache").catch(() => {});
+    }
     setUser(null);
-  };
+  }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{ user, loading, login, register, logout, refreshUser }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, loading, login, register, logout, refreshUser }),
+    [user, loading, login, register, logout, refreshUser],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router";
 import { lazy, Suspense, type ReactNode } from "react";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { AppLayout } from "@/components/layout/AppLayout";
 
@@ -113,81 +114,83 @@ function PublicRoute({ children }: { children: ReactNode }) {
 
 export function App() {
   return (
-    <ThemeProvider>
-      <BrowserRouter>
-        <AuthProvider>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              {/* Public routes */}
-              <Route
-                path="/login"
-                element={
-                  <PublicRoute>
-                    <LoginPage />
-                  </PublicRoute>
-                }
-              />
-              <Route
-                path="/register"
-                element={
-                  <PublicRoute>
-                    <RegisterPage />
-                  </PublicRoute>
-                }
-              />
-              <Route path="/2fa" element={<TwoFactorPage />} />
-              <Route path="/verify-email" element={<VerifyEmailPage />} />
-              <Route
-                path="/forgot-password"
-                element={
-                  <PublicRoute>
-                    <ForgotPasswordPage />
-                  </PublicRoute>
-                }
-              />
-              <Route path="/setup" element={<SetupPage />} />
-
-              {/* Protected routes */}
-              <Route
-                element={
-                  <ProtectedRoute>
-                    <AppLayout />
-                  </ProtectedRoute>
-                }
-              >
-                <Route index element={<DashboardPage />} />
-                <Route path="items" element={<ItemListPage />} />
-                <Route path="items/new" element={<ItemNewPage />} />
-                <Route path="items/:id" element={<ItemDetailPage />} />
-                <Route path="channels" element={<ChannelPage />} />
-                <Route path="history" element={<HistoryPage />} />
-                <Route path="me" element={<MePage />} />
-                <Route path="settings" element={<SettingsPage />} />
-                <Route path="about" element={<AboutPage />} />
-
-                {/* Admin routes */}
+    <ErrorBoundary>
+      <ThemeProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                {/* Public routes */}
                 <Route
-                  path="admin"
+                  path="/login"
                   element={
-                    <AdminRoute>
-                      <AdminPage />
-                    </AdminRoute>
+                    <PublicRoute>
+                      <LoginPage />
+                    </PublicRoute>
+                  }
+                />
+                <Route
+                  path="/register"
+                  element={
+                    <PublicRoute>
+                      <RegisterPage />
+                    </PublicRoute>
+                  }
+                />
+                <Route path="/2fa" element={<TwoFactorPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
+                <Route
+                  path="/forgot-password"
+                  element={
+                    <PublicRoute>
+                      <ForgotPasswordPage />
+                    </PublicRoute>
+                  }
+                />
+                <Route path="/setup" element={<SetupPage />} />
+
+                {/* Protected routes */}
+                <Route
+                  element={
+                    <ProtectedRoute>
+                      <AppLayout />
+                    </ProtectedRoute>
                   }
                 >
-                  <Route index element={null} />
-                  <Route path="users" element={<AdminUsersPage />} />
-                  <Route path="app" element={<AdminAppPage />} />
-                  <Route path="backup" element={<AdminBackupPage />} />
-                  <Route path="email" element={<AdminEmailPage />} />
-                  <Route path="security" element={<AdminSecurityPage />} />
-                </Route>
-              </Route>
+                  <Route index element={<DashboardPage />} />
+                  <Route path="items" element={<ItemListPage />} />
+                  <Route path="items/new" element={<ItemNewPage />} />
+                  <Route path="items/:id" element={<ItemDetailPage />} />
+                  <Route path="channels" element={<ChannelPage />} />
+                  <Route path="history" element={<HistoryPage />} />
+                  <Route path="me" element={<MePage />} />
+                  <Route path="settings" element={<SettingsPage />} />
+                  <Route path="about" element={<AboutPage />} />
 
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </AuthProvider>
-      </BrowserRouter>
-    </ThemeProvider>
+                  {/* Admin routes */}
+                  <Route
+                    path="admin"
+                    element={
+                      <AdminRoute>
+                        <AdminPage />
+                      </AdminRoute>
+                    }
+                  >
+                    <Route index element={null} />
+                    <Route path="users" element={<AdminUsersPage />} />
+                    <Route path="app" element={<AdminAppPage />} />
+                    <Route path="backup" element={<AdminBackupPage />} />
+                    <Route path="email" element={<AdminEmailPage />} />
+                    <Route path="security" element={<AdminSecurityPage />} />
+                  </Route>
+                </Route>
+
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </AuthProvider>
+        </BrowserRouter>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
