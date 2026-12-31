@@ -586,6 +586,7 @@
       "items": "Notifications",
       "payment_history": "Payments",
       "notification_configs": "Notification configs",
+      "vikunja_integrations": "Vikunja integrations",
       "system_settings": "System settings",
       "notification_history": "Notification history"
     },

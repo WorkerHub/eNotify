@@ -28,6 +28,7 @@ const EMPTY_DATA_KEYS = [
   "items",
   "payment_history",
   "notification_configs",
+  "vikunja_integrations",
   "system_settings",
   "notification_history",
 ];
@@ -252,6 +253,7 @@ describe("export → import round trip", () => {
       items: 3,
       payment_history: 2,
       notification_configs: 2,
+      vikunja_integrations: 0,
       system_settings: 2,
       notification_history: 1,
     });

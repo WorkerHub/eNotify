@@ -47,6 +47,7 @@ const EMPTY_COUNTS = {
   items: 0,
   payment_history: 0,
   notification_configs: 0,
+  vikunja_integrations: 0,
   system_settings: 0,
   notification_history: 0,
 };
@@ -242,6 +243,7 @@ describe("restore mode execution", () => {
       items: 3,
       payment_history: 2,
       notification_configs: 2,
+      vikunja_integrations: 0,
       system_settings: 2,
       notification_history: 1,
     });

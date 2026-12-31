@@ -38,6 +38,7 @@ export type BackupTable =
   | "items"
   | "payment_history"
   | "notification_configs"
+  | "vikunja_integrations"
   | "system_settings"
   | "notification_history";
 
@@ -115,6 +116,14 @@ export const BACKUP_TABLES: readonly TableSpec[] = [
     replaceOnMerge: true,
   },
   {
+    name: "vikunja_integrations",
+    jsonColumns: [],
+    userColumn: "user_id",
+    orderBy: "user_id",
+    generatedOnMerge: ["user_id"],
+    replaceOnMerge: true,
+  },
+  {
     name: "system_settings",
     jsonColumns: [],
     userColumn: "key",
@@ -164,6 +173,7 @@ export function emptyData(): BackupData {
     items: [],
     payment_history: [],
     notification_configs: [],
+    vikunja_integrations: [],
     system_settings: [],
     notification_history: [],
   };

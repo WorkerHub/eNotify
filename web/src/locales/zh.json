@@ -586,6 +586,7 @@
       "items": "通知条目",
       "payment_history": "缴费记录",
       "notification_configs": "通知配置",
+      "vikunja_integrations": "Vikunja 集成",
       "system_settings": "系统设置",
       "notification_history": "通知历史"
     },

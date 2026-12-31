@@ -62,7 +62,7 @@ function tooLarge(): BackupError {
   );
 }
 
-/** Reads the request body once, enforcing the size cap before parsing. */
+/** Reads the request body once via stream, aborting immediately past 10 MB. */
 async function readJsonBody(
   c: BackupContext,
 ): Promise<Record<string, unknown>> {
@@ -70,9 +70,35 @@ async function readJsonBody(
   if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES)
     throw tooLarge();
 
-  const text = await c.req.text();
-  if (new TextEncoder().encode(text).length > MAX_UPLOAD_BYTES)
-    throw tooLarge();
+  const bodyStream = c.req.raw.body;
+  let text = "";
+  if (bodyStream) {
+    const reader = bodyStream.getReader();
+    const decoder = new TextDecoder();
+    let totalBytes = 0;
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_UPLOAD_BYTES) {
+            await reader.cancel().catch(() => {});
+            throw tooLarge();
+          }
+          text += decoder.decode(value, { stream: true });
+        }
+      }
+      text += decoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
+  } else {
+    text = await c.req.text();
+    if (new TextEncoder().encode(text).length > MAX_UPLOAD_BYTES)
+      throw tooLarge();
+  }
+
   if (!text.trim()) return {};
 
   let parsed: unknown;
@@ -357,43 +383,57 @@ const backupLimiter = rateLimit({
 });
 
 export const meBackupRoutes = new Hono<HonoEnv>();
-meBackupRoutes.use("*", rejectApiKeyAuth);
-meBackupRoutes.use("*", authMiddleware);
-meBackupRoutes.use("*", backupLimiter);
 
 meBackupRoutes.post(
   "/export",
+  rejectApiKeyAuth,
+  authMiddleware,
+  backupLimiter,
   jsonHandler((c) => exportHandler(c, "user")),
 );
 
 meBackupRoutes.post(
   "/import/preview",
+  rejectApiKeyAuth,
+  authMiddleware,
+  backupLimiter,
   jsonHandler((c) => previewHandler(c, () => "merge")),
 );
 
 meBackupRoutes.post(
   "/import",
+  rejectApiKeyAuth,
+  authMiddleware,
+  backupLimiter,
   jsonHandler((c) => importHandler(c, "merge")),
 );
 
 export const adminBackupRoutes = new Hono<HonoEnv>();
-adminBackupRoutes.use("*", rejectApiKeyAuth);
-adminBackupRoutes.use("*", authMiddleware);
-adminBackupRoutes.use("*", adminMiddleware);
-adminBackupRoutes.use("*", backupLimiter);
 
 adminBackupRoutes.post(
   "/export",
+  rejectApiKeyAuth,
+  authMiddleware,
+  adminMiddleware,
+  backupLimiter,
   jsonHandler((c) => exportHandler(c, "instance")),
 );
 
 adminBackupRoutes.post(
   "/import/preview",
+  rejectApiKeyAuth,
+  authMiddleware,
+  adminMiddleware,
+  backupLimiter,
   jsonHandler((c) => previewHandler(c, adminPreviewMode)),
 );
 
 adminBackupRoutes.post(
   "/import",
+  rejectApiKeyAuth,
+  authMiddleware,
+  adminMiddleware,
+  backupLimiter,
   jsonHandler((c) => importHandler(c, undefined)),
 );
 

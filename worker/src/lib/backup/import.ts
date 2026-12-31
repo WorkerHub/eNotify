@@ -403,6 +403,13 @@ async function planRestore(
       newBlocker("DUPLICATE_KEY", `data.users 中邮箱 ${email} 重复出现`),
     );
   }
+  for (const blocker of collectDuplicates(
+    file.data.vikunja_integrations,
+    ["hook_token"],
+    "data.vikunja_integrations",
+  )) {
+    if (blockers.length < MAX_ROW_MESSAGES) blockers.push(blocker);
+  }
 
   // Restore targets an empty instance, so every reference must resolve inside
   // the file — no dangling pointers may be created.
@@ -435,6 +442,12 @@ async function planRestore(
     },
     {
       table: "notification_configs",
+      column: "user_id",
+      targets: userIds,
+      label: "users.id",
+    },
+    {
+      table: "vikunja_integrations",
       column: "user_id",
       targets: userIds,
       label: "users.id",
@@ -573,6 +586,9 @@ async function planMerge(
   const configRows = file.data.notification_configs.filter((row) =>
     typeof row.user_id === "string" ? row.user_id === sourceUserId : false,
   );
+  const vikunjaRows = file.data.vikunja_integrations.filter((row) =>
+    typeof row.user_id === "string" ? row.user_id === sourceUserId : false,
+  );
 
   const skippedForeignItems = file.data.items.length - itemRows.length;
   const skippedForeignPayments =
@@ -671,6 +687,52 @@ async function planMerge(
     "API Key 不包含在导出文件中（服务端只保存其哈希），如来源实例不同需重新签发",
   );
 
+  // vikunja_integrations: replace the importer's integration row if present
+  // and its hook_token does not collide with another user on this instance.
+  const vikunjaBound: BoundRow[] = [];
+  let vikunjaOverwritten = false;
+  if (vikunjaRows.length > 0) {
+    const existingVikunja = await db
+      .prepare(
+        `SELECT 1 AS present FROM ${prefix}vikunja_integrations WHERE user_id = ?`,
+      )
+      .bind(actor.id)
+      .first<{ present: number }>();
+    vikunjaOverwritten = Boolean(existingVikunja);
+
+    const token =
+      typeof vikunjaRows[0].hook_token === "string"
+        ? vikunjaRows[0].hook_token
+        : "";
+    if (token) {
+      const owner = await db
+        .prepare(
+          `SELECT user_id FROM ${prefix}vikunja_integrations WHERE hook_token = ?`,
+        )
+        .bind(token)
+        .first<{ user_id: string }>();
+      if (owner && owner.user_id !== actor.id) {
+        blockers.push(
+          newBlocker(
+            "DUPLICATE_KEY",
+            "data.vikunja_integrations[0] 的 hook_token 已被目标实例其他用户占用",
+          ),
+        );
+      }
+    }
+
+    const { bound, problems } = bindRow(
+      TABLE_BY_NAME.vikunja_integrations,
+      { ...vikunjaRows[0], user_id: actor.id },
+      columns.vikunja_integrations,
+      "data.vikunja_integrations[0]",
+    );
+    for (const p of problems) {
+      if (blockers.length < MAX_ROW_MESSAGES) blockers.push(p);
+    }
+    vikunjaBound.push(bound);
+  }
+
   const tables: TablePlan[] = [
     {
       table: "items",
@@ -695,6 +757,16 @@ async function planMerge(
         configBound.length > 0
           ? before.notification_configs + (configOverwritten ? 0 : 1)
           : before.notification_configs,
+    },
+    {
+      table: "vikunja_integrations",
+      spec: TABLE_BY_NAME.vikunja_integrations,
+      upsert: true,
+      rows: vikunjaBound,
+      expectedAfter:
+        vikunjaBound.length > 0
+          ? before.vikunja_integrations + (vikunjaOverwritten ? 0 : 1)
+          : before.vikunja_integrations,
     },
   ];
 
@@ -859,16 +931,22 @@ export async function executeImport(
     }
   }
 
-  // Post-write assertion: every table must hold exactly the expected count.
-  for (const tablePlan of plan.tables) {
-    const actual = await countTable(db, prefix, tablePlan.table);
-    if (actual !== tablePlan.expectedAfter) {
-      throw new BackupError(
-        "RESTORE_COUNT_MISMATCH",
-        500,
-        `写入后 ${tablePlan.table} 的行数为 ${actual}，与预期的 ${tablePlan.expectedAfter} 不一致`,
-        { table: tablePlan.table, expected: tablePlan.expectedAfter, actual },
-      );
+  // Post-write assertion: in restore mode (exclusive empty target) every table
+  // must hold the exact expected row count. In merge mode on a live instance,
+  // concurrent traffic (e.g. hourly auto-renewal) can legitimately insert rows
+  // between planning and post-write counting, so global counts must not throw a
+  // false 500 after the atomic db.batch transaction has already committed.
+  if (plan.mode === "restore") {
+    for (const tablePlan of plan.tables) {
+      const actual = await countTable(db, prefix, tablePlan.table);
+      if (actual !== tablePlan.expectedAfter) {
+        throw new BackupError(
+          "RESTORE_COUNT_MISMATCH",
+          500,
+          `写入后 ${tablePlan.table} 的行数为 ${actual}，与预期的 ${tablePlan.expectedAfter} 不一致`,
+          { table: tablePlan.table, expected: tablePlan.expectedAfter, actual },
+        );
+      }
     }
   }
 

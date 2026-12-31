@@ -39,6 +39,7 @@ const PLAIN = {
     user_2fa: [],
     payment_history: [],
     notification_configs: [],
+    vikunja_integrations: [],
     system_settings: [],
     notification_history: [],
   },
@@ -60,7 +61,8 @@ describe("encryption envelope", () => {
     expect(raw.format_version).toBe(1);
     expect(raw.kdf.name).toBe("PBKDF2");
     expect(raw.kdf.hash).toBe("SHA-256");
-    expect(raw.kdf.iterations).toBeGreaterThanOrEqual(210_000);
+    expect(raw.kdf.iterations).toBeGreaterThanOrEqual(100_000);
+    expect(raw.kdf.iterations).toBeLessThanOrEqual(100_000);
     expect(raw.kdf.iterations).toBe(PBKDF2_ITERATIONS);
     expect(base64Bytes(raw.kdf.salt)).toHaveLength(16);
     expect(raw.cipher.name).toBe("AES-GCM");

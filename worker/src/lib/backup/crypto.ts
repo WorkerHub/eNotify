@@ -27,18 +27,19 @@
 import { BackupError } from "./errors";
 import { BACKUP_ENCRYPTED_FORMAT, BACKUP_FORMAT_VERSION } from "./format";
 
-export const PBKDF2_ITERATIONS = 210_000;
+export const PBKDF2_ITERATIONS = 100_000;
 export const PBKDF2_HASH = "SHA-256";
 export const SALT_BYTES = 16;
 export const IV_BYTES = 12;
 export const AES_KEY_LENGTH = 256;
 export const TAG_LENGTH = 128;
 
-// Bounds accepted when reading a foreign envelope. The floor is the spec's
-// "迭代次数 ≥ 210,000"; the ceiling keeps a hostile file from pinning a Worker
-// in PBKDF2 indefinitely.
-const MIN_ACCEPTED_ITERATIONS = 210_000;
-const MAX_ACCEPTED_ITERATIONS = 10_000_000;
+// Bounds accepted when reading a foreign envelope. Cloudflare Workers'
+// WebCrypto implementation caps PBKDF2 at 100,000 iterations (exceeding it
+// throws NotSupportedError in production), so both the floor and ceiling are
+// pinned to 100,000 — preventing runtime crashes and PBKDF2 CPU DoS.
+const MIN_ACCEPTED_ITERATIONS = 100_000;
+const MAX_ACCEPTED_ITERATIONS = 100_000;
 
 export interface ExportKdf {
   name: "PBKDF2";
@@ -202,8 +203,12 @@ function readEnvelope(envelope: unknown): {
     );
 
   const cipher = env.cipher;
-  if (cipher?.name !== "AES-GCM" || cipher.length !== AES_KEY_LENGTH)
-    invalid("加密信封的 cipher 参数不受支持（需要 AES-GCM-256）");
+  if (
+    cipher?.name !== "AES-GCM" ||
+    cipher.length !== AES_KEY_LENGTH ||
+    cipher.tag_length !== TAG_LENGTH
+  )
+    invalid("加密信封的 cipher 参数不受支持（需要 AES-GCM-256 / 128-bit tag）");
 
   if (typeof kdf.salt !== "string" || typeof env.payload !== "string")
     invalid("加密信封缺少 salt 或 payload");

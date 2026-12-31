@@ -102,6 +102,7 @@ describe("merge mode preview", () => {
       items: 2,
       payment_history: 1,
       notification_configs: 1,
+      vikunja_integrations: 0,
       system_settings: 0,
       notification_history: 0,
     });
@@ -161,6 +162,7 @@ describe("merge mode execution", () => {
       items: 2,
       payment_history: 1,
       notification_configs: 1,
+      vikunja_integrations: 0,
       system_settings: 0,
       notification_history: 0,
     });

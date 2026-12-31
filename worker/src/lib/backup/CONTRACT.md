@@ -51,7 +51,7 @@ Content-Disposition: attachment; filename="enotify-user-20261025T153000Z-encrypt
 Cache-Control: no-store
 ```
 
-- `encrypted: true` 时响应体是可识别信封 `{format:"enotify-export-encrypted", format_version:1, kdf:{name:"PBKDF2",hash:"SHA-256",iterations:210000,salt}, cipher:{name:"AES-GCM",length:256,iv,tag_length:128}, payload}`；`salt`/`iv`/`payload` 均为 base64。
+- `encrypted: true` 时响应体是可识别信封 `{format:"enotify-export-encrypted", format_version:1, kdf:{name:"PBKDF2",hash:"SHA-256",iterations:100000,salt}, cipher:{name:"AES-GCM",length:256,iv,tag_length:128}, payload}`；`salt`/`iv`/`payload` 均为 base64（受 Cloudflare Workers WebCrypto PBKDF2 100,000 次硬上限约束）。
 - `encrypted: false` 时响应体即明文导出文件（`enotify-export`）。
 - 前端把它当 blob 下载即可（`tagged-` 无需再拼信封）。
 
@@ -71,8 +71,8 @@ Cache-Control: no-store
   "app_version": "1.0.4",
   "exported_at": "2026-10-25T15:00:00.000Z",
   "counts":     { "users": 3, "user_2fa": 1, "items": 3, "payment_history": 2,
-                  "notification_configs": 2, "system_settings": 2, "notification_history": 0 },
-  "will_write": { /* 同上七个键：本次真正会写入的行数 */ },
+                  "notification_configs": 2, "vikunja_integrations": 1, "system_settings": 2, "notification_history": 0 },
+  "will_write": { /* 同上八个键：本次真正会写入的行数 */ },
   "users": [ { "id": "u1", "email": "a@example.com", "role": "admin" } ],
   "can_execute": true,            // false 时前端必须禁用「确认导入」
   "blockers": [ { "code": "RESTORE_TARGET_NOT_EMPTY", "message": "…" } ],
@@ -105,7 +105,7 @@ Cache-Control: no-store
   "mode": "restore",
   "scope": "instance",
   "written": { "users": 3, "user_2fa": 1, "items": 3, "payment_history": 2,
-               "notification_configs": 2, "system_settings": 2, "notification_history": 0 },
+               "notification_configs": 2, "vikunja_integrations": 1, "system_settings": 2, "notification_history": 0 },
   "total_written": 13,
   "notices": ["恢复完成：API Key 需重新签发，所有用户需要重新登录"],
   "warnings": ["…"]

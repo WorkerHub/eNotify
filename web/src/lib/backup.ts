@@ -8,13 +8,14 @@ import { api } from "@/lib/api";
  * must never route them through the API-key path.
  */
 
-/** The seven tables carried by an export file, in server order. */
+/** The tables carried by an export file, in server order. */
 export const BACKUP_TABLES = [
   "users",
   "user_2fa",
   "items",
   "payment_history",
   "notification_configs",
+  "vikunja_integrations",
   "system_settings",
   "notification_history",
 ] as const;
