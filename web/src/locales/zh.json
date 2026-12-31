@@ -118,7 +118,9 @@
     "monthSpent": "本月支出",
     "noUpcoming": "暂无即将到期事项",
     "expiring7": "7 天内到期",
-    "activeTotal": "活跃条目"
+    "activeTotal": "活跃条目",
+    "cycleProgress": "本月进度",
+    "cycleProgressDay": "第 {{day}} / {{total}} 天"
   },
   "items": {
     "title": "通知管理",
@@ -203,6 +205,9 @@
     "overdueShort": "逾期 {{count}} 天",
     "emptyTitle": "还没有任何账目",
     "emptyDesc": "添加第一笔订阅或提醒，开始记录你的时间账本。",
+    "noMatchTitle": "没有匹配的账目",
+    "noMatchDesc": "尝试调整搜索关键词或筛选条件。",
+    "clearFilters": "清除筛选",
     "amountDue": "金额",
     "moreActions": "更多操作"
   },

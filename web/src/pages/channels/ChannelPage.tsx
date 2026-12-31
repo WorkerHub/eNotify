@@ -231,20 +231,23 @@ const CHANNELS: ChannelDef[] = [
 // ---------------------------------------------------------------------------
 
 function FormField({
+  id,
   def,
   value,
   onChange,
 }: {
+  id: string;
   def: ChannelFieldDef;
   value: string;
   onChange: (v: string) => void;
 }) {
   const base =
-    "w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+    "w-full min-h-9 px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
   if (def.type === "textarea") {
     return (
       <textarea
+        id={id}
         rows={3}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -256,6 +259,7 @@ function FormField({
   if (def.type === "select" && def.options) {
     return (
       <select
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={base}
@@ -270,6 +274,7 @@ function FormField({
   }
   return (
     <input
+      id={id}
       type={def.type === "password" ? "password" : "text"}
       inputMode={def.inputMode}
       value={value}
@@ -429,44 +434,57 @@ function ChannelCard({
         </div>
         <button
           type="button"
+          aria-expanded={expanded}
+          aria-controls={`channel-panel-${channel.id}`}
+          aria-label={channel.label}
           onClick={() => setExpanded((p) => !p)}
-          className="p-1 text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {expanded ? (
-            <ChevronUp className="w-4 h-4" />
+            <ChevronUp className="w-4 h-4" aria-hidden="true" />
           ) : (
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDown className="w-4 h-4" aria-hidden="true" />
           )}
         </button>
       </div>
 
       {expanded && (
-        <div className="border-t px-4 py-4 space-y-3">
+        <div
+          id={`channel-panel-${channel.id}`}
+          className="border-t px-4 py-4 space-y-3"
+        >
           {channel.hintKey && (
             <p className="text-xs text-muted-foreground">
               {t(channel.hintKey)}
             </p>
           )}
           <form onSubmit={handleSave} className="space-y-3">
-            {channel.fields.map((field) => (
-              <div key={field.key}>
-                <label className="block text-xs font-medium text-foreground mb-1">
-                  {field.labelKey ? t(field.labelKey) : field.label}
-                </label>
-                <FormField
-                  def={field}
-                  value={localFields[field.key] ?? ""}
-                  onChange={(v) =>
-                    setLocalFields((p) => ({ ...p, [field.key]: v }))
-                  }
-                />
-                {field.hintKey && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {t(field.hintKey)}
-                  </p>
-                )}
-              </div>
-            ))}
+            {channel.fields.map((field) => {
+              const fieldId = `channel-${channel.id}-${field.key}`;
+              return (
+                <div key={field.key}>
+                  <label
+                    htmlFor={fieldId}
+                    className="block text-xs font-medium text-foreground mb-1"
+                  >
+                    {field.labelKey ? t(field.labelKey) : field.label}
+                  </label>
+                  <FormField
+                    id={fieldId}
+                    def={field}
+                    value={localFields[field.key] ?? ""}
+                    onChange={(v) =>
+                      setLocalFields((p) => ({ ...p, [field.key]: v }))
+                    }
+                  />
+                  {field.hintKey && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {t(field.hintKey)}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
 
             {feedback && (
               <p

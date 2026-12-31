@@ -260,6 +260,43 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+/* Touch responsiveness & pointer clarity (ui-ux-pro-max §2) */
+button,
+a,
+input,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+/* Keyboard skip link (WCAG 2.4.1 Bypass Blocks) */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: var(--text-body-sm);
+  font-weight: 500;
+  box-shadow: var(--shadow-3);
+  transition: top var(--duration-fast) var(--ease-out);
+}
+.skip-link:focus {
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
 /* Motion language — design contract §4.7 / ONE-71.
    Every utility below references the --duration-* / --ease-* tokens only.
    Motion uses transform/opacity exclusively; information duty documented in
@@ -369,11 +406,29 @@ body {
   animation: status-in var(--duration-standard) var(--ease-out) both;
 }
 
-/* Respect reduced motion — design contract §4.7.
-   Kill displacement: entrances degrade to a pure opacity fade; continuous
-   pulses/spinners collapse to a near-instant static state. Unlayered rule
-   beats Tailwind's layered utilities; no !important (biome). */
+/* Tabular figures for amounts, dates and countdowns */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Form error slide-in (design contract §5 auth) */
+@keyframes form-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Consolidated reduced-motion handling — design contract §4.7.
+   Unlayered rule beats Tailwind's layered utilities; avoids !important. */
 @media (prefers-reduced-motion: reduce) {
+  :root :is(*, *::before, *::after) {
+    transition-duration: var(--duration-fast);
+  }
   .motion-enter,
   .stagger > :nth-child(-n + 6),
   .animate-popover,
@@ -395,32 +450,6 @@ body {
     animation-direction: reverse;
     animation-duration: var(--duration-fast);
   }
-}
-
-/* Tabular figures for amounts, dates and countdowns */
-.tnum {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Form error slide-in (design contract §5 auth) */
-@keyframes form-error-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Respect reduced motion — design contract §4.7.
-   Unlayered rule beats Tailwind's layered utilities; avoids !important (biome noImportantStyles). */
-@media (prefers-reduced-motion: reduce) {
-  :root :is(*, *::before, *::after) {
-    transition-duration: var(--duration-fast);
-  }
-  /* Collapse continuous decorative animation; state (opacity/color) remains. */
   .animate-pulse,
   .animate-spin {
     animation-duration: 0.01ms;

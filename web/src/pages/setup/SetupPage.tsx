@@ -79,10 +79,11 @@ export function SetupPage() {
         <button
           type="button"
           onClick={toggleLang}
-          className="p-2 rounded-md hover:bg-accent transition-colors text-muted-foreground hover:text-foreground"
+          className="p-2 min-h-10 min-w-10 inline-flex items-center justify-center rounded-md hover:bg-accent transition-colors text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title="Switch language"
+          aria-label="Switch language"
         >
-          <Globe className="w-4 h-4" />
+          <Globe className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
@@ -136,7 +137,7 @@ export function SetupPage() {
 
           {view === "disabled" && (
             <div className="space-y-4">
-              <h1 className="text-title">{t("setup.title")}</h1>
+              <h2 className="text-title">{t("setup.title")}</h2>
               <p role="alert" className="text-body-sm text-muted-foreground">
                 {t("setup.disabled")}
               </p>
@@ -151,7 +152,7 @@ export function SetupPage() {
 
           {view === "done" && (
             <div className="space-y-4">
-              <h1 className="text-title">{t("setup.title")}</h1>
+              <h2 className="text-title">{t("setup.title")}</h2>
               <p className="text-body-sm text-success">
                 {alreadyInitialized
                   ? t("setup.alreadyInitialized")
@@ -181,20 +182,24 @@ export function SetupPage() {
 
           {view === "form" && (
             <>
-              <h1 className="text-title mb-6">{t("setup.title")}</h1>
+              <h2 className="text-title mb-6">{t("setup.title")}</h2>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-body-sm font-medium text-foreground mb-1.5">
+                  <label
+                    htmlFor="setup-secret"
+                    className="block text-body-sm font-medium text-foreground mb-1.5"
+                  >
                     {t("setup.secretLabel")}
                   </label>
                   <input
+                    id="setup-secret"
                     type="password"
                     required
                     autoComplete="off"
                     value={secret}
                     onChange={(e) => setSecret(e.target.value)}
-                    className="w-full px-3 py-2 rounded-sm border border-input bg-background text-foreground text-body-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="w-full min-h-10 px-3 py-2 rounded-sm border border-input bg-background text-foreground text-body-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 </div>
 

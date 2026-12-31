@@ -564,7 +564,7 @@ export function ItemDetailPage() {
               {/* Kind (read-only) */}
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">
-                  {t("items.kind")}：
+                  {t("items.kind")}:{" "}
                 </span>
                 <span className="px-3 py-1 rounded-full text-xs font-medium bg-muted text-foreground">
                   {item.item_kind === "subscription"

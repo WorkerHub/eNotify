@@ -37,16 +37,28 @@ function AvatarDropdown({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    if (!open) return;
     const handler = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
+    const keyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+    document.addEventListener("keydown", keyHandler);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("keydown", keyHandler);
+    };
+  }, [open]);
 
   const handleNavigate = (path: string) => {
     setOpen(false);
@@ -56,26 +68,37 @@ function AvatarDropdown({
   return (
     <div ref={ref} className="relative">
       <button
+        ref={triggerRef}
         type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={user?.email || t("nav.me")}
         onClick={() => setOpen((p) => !p)}
-        className="flex items-center gap-2 p-1.5 rounded-md hover:bg-accent transition-colors"
+        className="flex items-center gap-2 p-1.5 min-h-10 rounded-md hover:bg-accent transition-colors duration-(--duration-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center">
-          <User className="w-4 h-4 text-primary" />
+        <div className="w-7 h-7 rounded-full bg-primary/15 flex items-center justify-center">
+          <User aria-hidden="true" className="w-4 h-4 text-primary" />
         </div>
-        <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+        <ChevronDown
+          aria-hidden="true"
+          className={`w-3.5 h-3.5 text-muted-foreground transition-transform duration-(--duration-fast) ${open ? "rotate-180" : ""}`}
+        />
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 w-48 bg-card border rounded-lg shadow-3 py-1 z-50">
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-1.5 w-52 bg-popover border rounded-lg shadow-3 py-1 z-50 animate-popover"
+        >
           <div className="px-3 py-2 border-b">
-            <p className="text-sm font-medium truncate">{user?.email}</p>
+            <p className="text-body-sm font-medium truncate">{user?.email}</p>
           </div>
           <button
             type="button"
+            role="menuitem"
             onClick={() => handleNavigate("/settings")}
-            className="flex items-center gap-2 px-3 py-2 text-sm w-full text-muted-foreground hover:bg-accent transition-colors"
+            className="flex items-center gap-2 px-3 py-2 text-body-sm w-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors focus-visible:outline-none focus-visible:bg-accent"
           >
-            <Settings className="w-4 h-4" />
+            <Settings aria-hidden="true" className="w-4 h-4" />
             {t("nav.settings")}
           </button>
           {user?.role === "admin" && (
@@ -83,27 +106,29 @@ function AvatarDropdown({
               type="button"
               role="menuitem"
               onClick={() => handleNavigate("/admin")}
-              className="flex items-center gap-2 px-3 py-2 text-sm w-full text-muted-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:bg-accent"
+              className="flex items-center gap-2 px-3 py-2 text-body-sm w-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors focus-visible:outline-none focus-visible:bg-accent"
             >
-              <Shield className="w-4 h-4" />
+              <Shield aria-hidden="true" className="w-4 h-4" />
               {t("nav.admin")}
             </button>
           )}
           <button
             type="button"
+            role="menuitem"
             onClick={() => handleNavigate("/about")}
-            className="flex items-center gap-2 px-3 py-2 text-sm w-full text-muted-foreground hover:bg-accent transition-colors"
+            className="flex items-center gap-2 px-3 py-2 text-body-sm w-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors focus-visible:outline-none focus-visible:bg-accent"
           >
-            <Info className="w-4 h-4" />
+            <Info aria-hidden="true" className="w-4 h-4" />
             {t("nav.about")}
           </button>
           <div className="border-t mt-1 pt-1">
             <button
               type="button"
+              role="menuitem"
               onClick={onLogout}
-              className="flex items-center gap-2 px-3 py-2 text-sm w-full text-destructive hover:bg-accent transition-colors"
+              className="flex items-center gap-2 px-3 py-2 text-body-sm w-full text-destructive hover:bg-destructive/10 transition-colors focus-visible:outline-none focus-visible:bg-destructive/10"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut aria-hidden="true" className="w-4 h-4" />
               {t("auth.logout")}
             </button>
           </div>
@@ -201,10 +226,13 @@ export function AppLayout() {
 
   return (
     <div className="h-dvh flex flex-col md:flex-row md:overflow-hidden">
+      <a href="#main-content" className="skip-link">
+        {t("common.skipToContent", { defaultValue: "Skip to content" })}
+      </a>
       {/* Desktop sidebar */}
-      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-40 md:flex md:w-64 md:flex-col bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 border-r">
+      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-40 md:flex md:w-56 lg:w-64 md:flex-col bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 border-r">
         <div className="h-14 flex items-center px-4 border-b">
-          <h1 className="text-title text-primary">{appName}</h1>
+          <span className="text-title text-primary">{appName}</span>
         </div>
         <nav className="flex-1 p-2 space-y-1">
           {desktopNavItems.map((item) => (
@@ -213,14 +241,14 @@ export function AppLayout() {
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
-                `relative flex items-center gap-3 px-3 py-2 rounded-md text-body-sm transition-colors duration-(--duration-fast) ${
+                `relative flex items-center gap-3 px-3 py-2.5 rounded-md text-body-sm transition-colors duration-(--duration-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   isActive
-                    ? "bg-primary/10 text-primary font-medium before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full before:bg-primary"
-                    : "text-muted-foreground hover:bg-accent"
+                    ? "bg-primary/10 text-primary font-medium before:absolute before:left-0 before:top-2 before:bottom-2 before:w-0.5 before:rounded-full before:bg-primary"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
                 }`
               }
             >
-              <item.icon className="w-4 h-4" />
+              <item.icon aria-hidden="true" className="w-4 h-4" />
               {item.label}
             </NavLink>
           ))}
@@ -228,9 +256,13 @@ export function AppLayout() {
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 pt-[calc(3rem+env(safe-area-inset-top,0px))] pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:ml-64 md:h-dvh md:overflow-y-auto md:pt-14 md:pb-0">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 pt-[calc(3rem+env(safe-area-inset-top,0px))] pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:ml-56 lg:ml-64 md:h-dvh md:overflow-y-auto md:pt-14 md:pb-0 focus:outline-none"
+      >
         {/* Desktop top bar */}
-        <div className="hidden md:fixed md:top-0 md:left-64 md:right-0 md:z-30 md:flex items-center justify-end gap-2 px-6 h-14 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 shadow-sm">
+        <div className="hidden md:fixed md:top-0 md:left-56 lg:left-64 md:right-0 md:z-30 md:flex items-center justify-end gap-2 px-6 h-14 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 shadow-1">
           <AvatarDropdown
             user={user}
             onLogout={handleLogout}
@@ -271,9 +303,10 @@ export function AppLayout() {
               <button
                 type="button"
                 onClick={dismiss}
-                className="opacity-70 hover:opacity-100"
+                aria-label={t("common.cancel")}
+                className="p-1 rounded-sm opacity-80 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info-foreground"
               >
-                <XCircle className="w-4 h-4" />
+                <XCircle aria-hidden="true" className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -382,7 +415,7 @@ export function AppLayout() {
               to={item.to}
               end
               className={({ isActive }) =>
-                `relative z-10 flex flex-col items-center justify-center gap-1 px-3 py-1 min-h-11 min-w-11 text-caption transition-colors duration-(--duration-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset rounded-full ${
+                `relative z-10 flex flex-col items-center justify-center gap-1 px-3 py-1 min-h-11 min-w-11 text-caption transition-[colors,transform] duration-(--duration-fast) active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset rounded-full ${
                   isActive
                     ? "text-primary font-medium"
                     : "text-muted-foreground"

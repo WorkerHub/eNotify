@@ -161,13 +161,18 @@ export function ForgotPasswordPage() {
               </p>
 
               <div>
-                <label className="block text-sm font-medium mb-1.5">
+                <label
+                  htmlFor="forgot-code"
+                  className="block text-sm font-medium mb-1.5"
+                >
                   {t("auth.verificationCode")}
                 </label>
                 <input
+                  id="forgot-code"
                   type="text"
                   required
                   inputMode="numeric"
+                  autoComplete="one-time-code"
                   maxLength={6}
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
@@ -177,10 +182,14 @@ export function ForgotPasswordPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1.5">
+                <label
+                  htmlFor="forgot-new-password"
+                  className="block text-sm font-medium mb-1.5"
+                >
                   {t("auth.newPassword")}
                 </label>
                 <input
+                  id="forgot-new-password"
                   type="password"
                   required
                   autoComplete="new-password"
@@ -191,10 +200,14 @@ export function ForgotPasswordPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1.5">
+                <label
+                  htmlFor="forgot-confirm-password"
+                  className="block text-sm font-medium mb-1.5"
+                >
                   {t("auth.confirmPassword")}
                 </label>
                 <input
+                  id="forgot-confirm-password"
                   type="password"
                   required
                   autoComplete="new-password"

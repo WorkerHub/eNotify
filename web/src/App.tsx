@@ -86,7 +86,14 @@ const AboutPage = lazy(() =>
 
 function PageLoader() {
   return (
-    <div className="flex items-center justify-center h-screen">Loading...</div>
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-dvh items-center justify-center bg-background"
+    >
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary/25 border-t-primary" />
+      <span className="sr-only">Loading</span>
+    </div>
   );
 }
 

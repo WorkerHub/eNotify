@@ -191,12 +191,17 @@ export function TwoFactorPage() {
               {(activeMethod === "totp" || codeSent) && (
                 <>
                   <div>
-                    <label className="block text-sm font-medium text-foreground mb-1.5">
+                    <label
+                      htmlFor="two-factor-code"
+                      className="block text-sm font-medium text-foreground mb-1.5"
+                    >
                       {t("auth.enterCode")}
                     </label>
                     <input
+                      id="two-factor-code"
                       type="text"
                       inputMode="numeric"
+                      autoComplete="one-time-code"
                       maxLength={6}
                       value={code}
                       onChange={(e) =>

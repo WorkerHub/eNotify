@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ElementType } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
 import {
   TrendingUp,
@@ -8,6 +9,7 @@ import {
   AlertCircle,
   Bell,
   CalendarClock,
+  ChevronRight,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn, daysUntil } from "@/lib/utils";
@@ -55,10 +57,10 @@ function StatCard({
   tone?: "danger" | "warning";
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border bg-card p-4 shadow-1 md:p-6">
+    <div className="flex flex-col gap-1 rounded-lg border bg-card p-4 shadow-1 transition-shadow duration-(--duration-fast) hover:shadow-2 md:p-6">
       <div className="flex items-center justify-between text-caption text-muted-foreground">
         <span>{label}</span>
-        <Icon className="h-4 w-4" />
+        <Icon className="h-4 w-4" aria-hidden="true" />
       </div>
       <div
         className={cn(
@@ -283,6 +285,16 @@ export function DashboardPage() {
   const nextProgress =
     nextDays != null ? Math.max(0, Math.min(1, nextDays / periodDays)) : 0;
 
+  // Monthly cycle progress bar ("Ledger of Time" rhythm indicator)
+  const now = new Date();
+  const currentDay = now.getDate();
+  const totalDaysInMonth = new Date(
+    now.getFullYear(),
+    now.getMonth() + 1,
+    0,
+  ).getDate();
+  const monthProgressPct = Math.round((currentDay / totalDaysInMonth) * 100);
+
   const isEmpty =
     sub.active_count === 0 &&
     reg.active_count === 0 &&
@@ -303,7 +315,10 @@ export function DashboardPage() {
         <>
           {/* ── Hero: next due countdown (主数据锚点, §3.1) ── */}
           {next && nextDays != null && (
-            <section className="flex items-center gap-4 rounded-lg border bg-card p-4 shadow-1 md:gap-6 md:p-6">
+            <Link
+              to={`/items/${next.id}`}
+              className="group flex items-center gap-4 rounded-lg border bg-card p-4 shadow-1 transition-[colors,shadow] duration-(--duration-fast) hover:border-primary/40 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:gap-6 md:p-6"
+            >
               <DueRing
                 days={nextDays}
                 progress={nextProgress}
@@ -314,28 +329,65 @@ export function DashboardPage() {
                 <p className="text-caption text-muted-foreground">
                   {t("dashboard.nextDue")}
                 </p>
-                <p className="truncate text-title">{next.name}</p>
+                <p className="truncate text-title group-hover:text-primary transition-colors">
+                  {next.name}
+                </p>
               </div>
-              <div className="flex shrink-0 items-baseline gap-2">
-                <span
-                  className={cn(
-                    "text-display-lg tabular-nums leading-none",
-                    {
-                      far: "text-due-far",
-                      soon: "text-due-soon",
-                      close: "text-due-close",
-                      over: "text-due-over",
-                    }[getDueTier(nextDays)],
-                  )}
-                >
-                  {nextDays < 0 ? `-${Math.abs(nextDays)}` : nextDays}
-                </span>
-                <span className="text-caption text-muted-foreground">
-                  {t("dashboard.daysUnit")}
-                </span>
+              <div className="flex shrink-0 items-center gap-2 md:gap-3">
+                <div className="flex items-baseline gap-1.5">
+                  <span
+                    className={cn(
+                      "text-display-lg tabular-nums leading-none",
+                      {
+                        far: "text-due-far",
+                        soon: "text-due-soon",
+                        close: "text-due-close",
+                        over: "text-due-over",
+                      }[getDueTier(nextDays)],
+                    )}
+                  >
+                    {nextDays < 0 ? `-${Math.abs(nextDays)}` : nextDays}
+                  </span>
+                  <span className="text-caption text-muted-foreground">
+                    {t("dashboard.daysUnit")}
+                  </span>
+                </div>
+                <ChevronRight
+                  className="h-4 w-4 text-muted-foreground transition-transform duration-(--duration-fast) group-hover:translate-x-0.5 group-hover:text-primary"
+                  aria-hidden="true"
+                />
               </div>
-            </section>
+            </Link>
           )}
+
+          {/* ── Monthly cycle rhythm bar ── */}
+          <section className="space-y-2 rounded-lg border bg-card px-4 py-3 shadow-1 md:px-6 md:py-4">
+            <div className="flex items-center justify-between text-caption">
+              <span className="font-medium text-muted-foreground">
+                {t("dashboard.cycleProgress")}
+              </span>
+              <span className="tabular-nums text-muted-foreground">
+                {t("dashboard.cycleProgressDay", {
+                  day: currentDay,
+                  total: totalDaysInMonth,
+                })}{" "}
+                ({monthProgressPct}%)
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={t("dashboard.cycleProgress")}
+              aria-valuenow={monthProgressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-(--duration-standard) ease-(--ease-out)"
+                style={{ width: `${monthProgressPct}%` }}
+              />
+            </div>
+          </section>
 
           {/* ── Primary stats: 3 display anchors (§5 dashboard) ── */}
           <section className="grid grid-cols-1 gap-4 md:grid-cols-3">

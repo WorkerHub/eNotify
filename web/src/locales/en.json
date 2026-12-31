@@ -118,7 +118,9 @@
     "monthSpent": "This month",
     "noUpcoming": "Nothing due soon",
     "expiring7": "Due in 7 days",
-    "activeTotal": "Active items"
+    "activeTotal": "Active items",
+    "cycleProgress": "Month progress",
+    "cycleProgressDay": "Day {{day}} of {{total}}"
   },
   "items": {
     "title": "Notifications",
@@ -203,6 +205,9 @@
     "overdueShort": "{{count}}d overdue",
     "emptyTitle": "No entries yet",
     "emptyDesc": "Add your first subscription or reminder to start your ledger of time.",
+    "noMatchTitle": "No matching entries",
+    "noMatchDesc": "Try adjusting your search or filter criteria.",
+    "clearFilters": "Clear filters",
     "amountDue": "Amount",
     "moreActions": "More actions"
   },

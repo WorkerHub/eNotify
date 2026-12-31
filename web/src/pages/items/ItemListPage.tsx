@@ -441,6 +441,14 @@ export function ItemListPage() {
   ];
 
   // Filtered & sorted items
+  const hasActiveFilters = Boolean(
+    searchQuery || filterCategory || filterStatus,
+  );
+  const clearFilters = () => {
+    setSearchQuery("");
+    setFilterCategory("");
+    setFilterStatus("");
+  };
   const displayItems = items
     .filter((i) => {
       if (searchQuery) {
@@ -517,271 +525,357 @@ export function ItemListPage() {
         />
       ) : (
         <>
-          {/* Desktop table */}
-          <div className="hidden md:block rounded-xl border overflow-hidden">
-            <table className="w-full text-sm table-fixed">
-              <colgroup>
-                <col className="w-[15%]" />
-                <col className="w-[9%]" />
-                <col className="w-[10%]" />
-                <col className="w-[23%]" />
-                <col className="w-[10%]" />
-                <col className="w-[13%]" />
-                <col className="w-[20%]" />
-              </colgroup>
-              <thead className="bg-muted/50">
-                <tr>
-                  <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
-                    {t("items.name")}
-                  </th>
-                  <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap relative">
-                    <span className="inline-flex items-center gap-1">
-                      {t("items.category")}
-                      <FilterIcon
-                        options={categoryOptions}
-                        selected={filterCategory}
-                        onChange={setFilterCategory}
-                        allLabel={t("items.filterAll")}
-                      />
-                    </span>
-                  </th>
-                  <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
-                    {t("items.mode.label")}{" "}
-                    <HelpIcon tooltip={t("items.mode.tooltip")} />
-                  </th>
-                  <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 cursor-pointer select-none"
-                      onClick={() =>
-                        setSortOrder((prev) =>
-                          prev === "asc"
-                            ? "desc"
-                            : prev === "desc"
-                              ? null
-                              : "asc",
-                        )
-                      }
-                    >
-                      {t("items.expiryDate")}
-                      {sortOrder === "asc" ? (
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      ) : sortOrder === "desc" ? (
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      ) : (
-                        <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
-                      )}
-                    </button>
-                  </th>
-                  <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
-                    {t("common.status")}
-                  </th>
-                  <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
-                    {t("items.reminder")}
-                  </th>
-                  <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
-                    {t("common.actions")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {displayItems.map((item, idx) => {
-                  const status = getStatus(item);
-                  const days = getDaysRemaining(item);
-                  return (
-                    <tr
-                      key={item.id}
-                      className={cn(
-                        "hover:bg-muted/30 transition-colors duration-(--duration-fast)",
-                        !entered && "animate-list-item",
-                        removingIds.has(item.id) && "animate-list-item-out",
-                      )}
-                      style={
-                        !entered
-                          ? { animationDelay: `${Math.min(idx, 5) * 40}ms` }
-                          : undefined
-                      }
-                    >
-                      <td className="px-4 py-2 overflow-hidden">
-                        <div className="font-medium truncate">{item.name}</div>
-                        {item.notes && (
-                          <div className="text-xs text-muted-foreground mt-0.5 truncate">
-                            {item.notes}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-muted-foreground overflow-hidden truncate">
-                        {item.category || "—"}
-                      </td>
-                      <td className="px-4 py-2 text-muted-foreground">
-                        <div>
-                          {item.item_mode === "reset"
-                            ? t("items.mode.reset")
-                            : t("items.mode.cycle")}
-                        </div>
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          {item.item_mode === "reset" ? (
-                            <RotateCcw className="w-3 h-3" />
-                          ) : (
-                            <RefreshCw className="w-3 h-3" />
-                          )}
-                          {item.period_value}
-                          {t(`items.periodUnit.${item.period_unit}`)}
-                        </div>
-                      </td>
-                      <td className="px-4 py-2 overflow-hidden">
-                        <div className="flex items-center gap-2">
-                          <span>{getEffectiveExpiry(item)}</span>
-                          <DueMark days={days} item={item} />
-                        </div>
-                        {item.calendar_mode === "both" &&
-                        item.lunar_expiry_date &&
-                        item.lunar_expiry_date !== item.expiry_date ? (
-                          <>
-                            <span className="text-xs text-muted-foreground block truncate">
-                              {t("items.calendarSolar")}：{item.expiry_date}{" "}
-                              {formatLunarDate(item.expiry_date)}
-                            </span>
-                            <span className="text-xs text-muted-foreground block truncate">
-                              {t("items.calendarLunar")}：
-                              {item.lunar_expiry_date}{" "}
-                              {formatLunarDate(item.lunar_expiry_date)}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-xs text-muted-foreground block truncate">
-                            {formatLunarDate(getEffectiveExpiry(item))}
-                          </span>
-                        )}
-                        {item.start_date && (
-                          <span className="text-xs text-muted-foreground block truncate">
-                            {t("items.startDate")}：{item.start_date}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            "px-2 py-0.5 rounded-full text-xs font-medium",
-                            STATUS_STYLES[status],
-                          )}
-                        >
-                          {t(`items.status.${status}`)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2 text-muted-foreground whitespace-nowrap">
-                        <div>
-                          {item.reminder_unit === "hour"
-                            ? t("items.reminderHours", {
-                                value: item.reminder_value,
-                              })
-                            : t("items.reminderDays", {
-                                value: item.reminder_value,
-                              })}
-                        </div>
-                        {days > 0 && item.reminder_unit !== "hour" && (
-                          <div className="text-xs mt-0.5">
-                            {days > item.reminder_value
-                              ? t("items.nextReminderIn", {
-                                  value: days - item.reminder_value,
-                                })
-                              : t("items.nextReminderActive")}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-2">
-                        <div className="flex items-center flex-wrap gap-1">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/items/${item.id}`)}
-                            className="p-1.5 rounded hover:bg-accent transition-colors"
-                            title={t("common.edit")}
-                            aria-label={t("common.edit")}
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggle(item)}
-                            className="p-1.5 rounded hover:bg-accent transition-colors"
-                            title={
-                              item.is_active
-                                ? t("admin.deactivate")
-                                : t("admin.activate")
-                            }
-                            aria-label={
-                              item.is_active
-                                ? t("admin.deactivate")
-                                : t("admin.activate")
-                            }
-                          >
-                            {item.is_active ? (
-                              <ToggleRight className="w-4 h-4 text-success" />
-                            ) : (
-                              <ToggleLeft className="w-4 h-4 text-muted-foreground" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleTestNotify(item)}
-                            disabled={testingId === item.id}
-                            className="p-1.5 rounded hover:bg-accent transition-colors disabled:opacity-50"
-                            title={t("items.testNotify")}
-                            aria-label={t("items.testNotify")}
-                          >
-                            <Bell className="w-4 h-4" />
-                          </button>
-                          {item.item_mode === "reset" ? (
-                            <button
-                              type="button"
-                              onClick={() => handleReset(item)}
-                              disabled={resettingId === item.id}
-                              className="p-1.5 rounded hover:bg-accent transition-colors disabled:opacity-50"
-                              title={t("items.resetCycle")}
-                              aria-label={t("items.resetCycle")}
-                            >
-                              <RotateCcw className="w-4 h-4" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleRenew(item)}
-                              disabled={renewingId === item.id}
-                              className="p-1.5 rounded hover:bg-accent transition-colors disabled:opacity-50"
-                              title={t("items.renew")}
-                              aria-label={t("items.renew")}
-                            >
-                              <RefreshCw className="w-4 h-4" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(item)}
-                            className="p-1.5 rounded hover:bg-destructive/10 transition-colors text-destructive"
-                            title={t("common.delete")}
-                            aria-label={t("common.delete")}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          {/* Unified search & filter toolbar (desktop) */}
+          <div className="hidden md:flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2.5 shadow-1">
+            <div className="relative min-w-52 flex-1 max-w-xs">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t("items.searchPlaceholder")}
+                aria-label={t("items.searchPlaceholder")}
+                className="w-full min-h-9 pl-9 pr-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            {categoryOptions.length > 0 && (
+              <select
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+                aria-label={t("items.category")}
+                className="min-h-9 px-3 py-1.5 text-sm rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">{t("items.filterAll")}</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            )}
+            <fieldset
+              aria-label={t("common.status")}
+              className="flex flex-wrap items-center gap-1 border-0 p-0 m-0"
+            >
+              <button
+                type="button"
+                aria-pressed={!filterStatus}
+                onClick={() => setFilterStatus("")}
+                className={cn(
+                  "min-h-8 px-2.5 py-1 rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  !filterStatus
+                    ? "bg-primary/10 text-primary"
+                    : "bg-muted/60 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t("items.filterAll")}
+              </button>
+              {(
+                ["active", "expiringSoon", "expired", "inactive"] as StatusKey[]
+              ).map((s) => (
+                <button
+                  type="button"
+                  key={s}
+                  aria-pressed={filterStatus === s}
+                  onClick={() => setFilterStatus(filterStatus === s ? "" : s)}
+                  className={cn(
+                    "min-h-8 px-2.5 py-1 rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    filterStatus === s
+                      ? "bg-primary/10 text-primary"
+                      : "bg-muted/60 text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t(`items.status.${s}`)}
+                </button>
+              ))}
+            </fieldset>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="ml-auto min-h-8 px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {t("items.clearFilters")}
+              </button>
+            )}
           </div>
+
+          {/* Desktop table */}
+          {displayItems.length > 0 && (
+            <div className="hidden md:block rounded-xl border overflow-hidden">
+              <table className="w-full text-sm table-fixed">
+                <colgroup>
+                  <col className="w-[15%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[23%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[20%]" />
+                </colgroup>
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
+                      {t("items.name")}
+                    </th>
+                    <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap relative">
+                      <span className="inline-flex items-center gap-1">
+                        {t("items.category")}
+                        <FilterIcon
+                          options={categoryOptions}
+                          selected={filterCategory}
+                          onChange={setFilterCategory}
+                          allLabel={t("items.filterAll")}
+                        />
+                      </span>
+                    </th>
+                    <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
+                      {t("items.mode.label")}{" "}
+                      <HelpIcon tooltip={t("items.mode.tooltip")} />
+                    </th>
+                    <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 cursor-pointer select-none"
+                        onClick={() =>
+                          setSortOrder((prev) =>
+                            prev === "asc"
+                              ? "desc"
+                              : prev === "desc"
+                                ? null
+                                : "asc",
+                          )
+                        }
+                      >
+                        {t("items.expiryDate")}
+                        {sortOrder === "asc" ? (
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        ) : sortOrder === "desc" ? (
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
+                      {t("common.status")}
+                    </th>
+                    <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
+                      {t("items.reminder")}
+                    </th>
+                    <th className="text-left px-4 py-3 text-caption font-medium text-muted-foreground whitespace-nowrap">
+                      {t("common.actions")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {displayItems.map((item, idx) => {
+                    const status = getStatus(item);
+                    const days = getDaysRemaining(item);
+                    return (
+                      <tr
+                        key={item.id}
+                        className={cn(
+                          "hover:bg-muted/30 transition-colors duration-(--duration-fast)",
+                          !entered && "animate-list-item",
+                          removingIds.has(item.id) && "animate-list-item-out",
+                        )}
+                        style={
+                          !entered
+                            ? { animationDelay: `${Math.min(idx, 5) * 40}ms` }
+                            : undefined
+                        }
+                      >
+                        <td className="px-4 py-2 overflow-hidden">
+                          <div className="font-medium truncate">
+                            {item.name}
+                          </div>
+                          {item.notes && (
+                            <div className="text-xs text-muted-foreground mt-0.5 truncate">
+                              {item.notes}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-2 text-muted-foreground overflow-hidden truncate">
+                          {item.category || "—"}
+                        </td>
+                        <td className="px-4 py-2 text-muted-foreground">
+                          <div>
+                            {item.item_mode === "reset"
+                              ? t("items.mode.reset")
+                              : t("items.mode.cycle")}
+                          </div>
+                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            {item.item_mode === "reset" ? (
+                              <RotateCcw className="w-3 h-3" />
+                            ) : (
+                              <RefreshCw className="w-3 h-3" />
+                            )}
+                            {item.period_value}
+                            {t(`items.periodUnit.${item.period_unit}`)}
+                          </div>
+                        </td>
+                        <td className="px-4 py-2 overflow-hidden">
+                          <div className="flex items-center gap-2">
+                            <span>{getEffectiveExpiry(item)}</span>
+                            <DueMark days={days} item={item} />
+                          </div>
+                          {item.calendar_mode === "both" &&
+                          item.lunar_expiry_date &&
+                          item.lunar_expiry_date !== item.expiry_date ? (
+                            <>
+                              <span className="text-xs text-muted-foreground block truncate">
+                                {t("items.calendarSolar")}: {item.expiry_date}{" "}
+                                {formatLunarDate(item.expiry_date)}
+                              </span>
+                              <span className="text-xs text-muted-foreground block truncate">
+                                {t("items.calendarLunar")}:{" "}
+                                {item.lunar_expiry_date}{" "}
+                                {formatLunarDate(item.lunar_expiry_date)}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-xs text-muted-foreground block truncate">
+                              {formatLunarDate(getEffectiveExpiry(item))}
+                            </span>
+                          )}
+                          {item.start_date && (
+                            <span className="text-xs text-muted-foreground block truncate">
+                              {t("items.startDate")}: {item.start_date}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2 whitespace-nowrap">
+                          <span
+                            className={cn(
+                              "px-2 py-0.5 rounded-full text-xs font-medium",
+                              STATUS_STYLES[status],
+                            )}
+                          >
+                            {t(`items.status.${status}`)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2 text-muted-foreground whitespace-nowrap">
+                          <div>
+                            {item.reminder_unit === "hour"
+                              ? t("items.reminderHours", {
+                                  value: item.reminder_value,
+                                })
+                              : t("items.reminderDays", {
+                                  value: item.reminder_value,
+                                })}
+                          </div>
+                          {days > 0 && item.reminder_unit !== "hour" && (
+                            <div className="text-xs mt-0.5">
+                              {days > item.reminder_value
+                                ? t("items.nextReminderIn", {
+                                    value: days - item.reminder_value,
+                                  })
+                                : t("items.nextReminderActive")}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-2">
+                          <div className="flex items-center flex-wrap gap-1">
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/items/${item.id}`)}
+                              className="p-1.5 rounded hover:bg-accent transition-colors"
+                              title={t("common.edit")}
+                              aria-label={t("common.edit")}
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggle(item)}
+                              className="p-1.5 rounded hover:bg-accent transition-colors"
+                              title={
+                                item.is_active
+                                  ? t("admin.deactivate")
+                                  : t("admin.activate")
+                              }
+                              aria-label={
+                                item.is_active
+                                  ? t("admin.deactivate")
+                                  : t("admin.activate")
+                              }
+                            >
+                              {item.is_active ? (
+                                <ToggleRight className="w-4 h-4 text-success" />
+                              ) : (
+                                <ToggleLeft className="w-4 h-4 text-muted-foreground" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleTestNotify(item)}
+                              disabled={testingId === item.id}
+                              className="p-1.5 rounded hover:bg-accent transition-colors disabled:opacity-50"
+                              title={t("items.testNotify")}
+                              aria-label={t("items.testNotify")}
+                            >
+                              <Bell className="w-4 h-4" />
+                            </button>
+                            {item.item_mode === "reset" ? (
+                              <button
+                                type="button"
+                                onClick={() => handleReset(item)}
+                                disabled={resettingId === item.id}
+                                className="p-1.5 rounded hover:bg-accent transition-colors disabled:opacity-50"
+                                title={t("items.resetCycle")}
+                                aria-label={t("items.resetCycle")}
+                              >
+                                <RotateCcw className="w-4 h-4" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleRenew(item)}
+                                disabled={renewingId === item.id}
+                                className="p-1.5 rounded hover:bg-accent transition-colors disabled:opacity-50"
+                                title={t("items.renew")}
+                                aria-label={t("items.renew")}
+                              >
+                                <RefreshCw className="w-4 h-4" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(item)}
+                              className="p-1.5 rounded hover:bg-destructive/10 transition-colors text-destructive"
+                              title={t("common.delete")}
+                              aria-label={t("common.delete")}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {/* Mobile search & filter toolbar */}
           <div className="md:hidden space-y-2">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"
+                aria-hidden="true"
+              />
               <input
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t("items.searchPlaceholder")}
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-card focus:outline-none focus:ring-2 focus:ring-primary/30"
+                aria-label={t("items.searchPlaceholder")}
+                className="w-full min-h-10 pl-9 pr-3 py-2 text-sm rounded-lg border bg-card focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
             <div className="relative flex gap-2">
@@ -948,8 +1042,32 @@ export function ItemListPage() {
             </div>
           </div>
 
+          {/* Filtered empty state (shared desktop & mobile) */}
+          {displayItems.length === 0 && (
+            <EmptyState
+              icon={<Search className="w-6 h-6" />}
+              title={t("items.noMatchTitle")}
+              description={t("items.noMatchDesc")}
+              action={
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex min-h-9 items-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-body-sm font-medium hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {t("items.clearFilters")}
+                </button>
+              }
+            />
+          )}
+
           {/* Mobile card list */}
-          <div className={cn("md:hidden space-y-3", !entered && "stagger")}>
+          <div
+            className={cn(
+              "md:hidden space-y-3",
+              displayItems.length === 0 && "hidden",
+              !entered && "stagger",
+            )}
+          >
             {displayItems.map((item) => {
               const status = getStatus(item);
               const days = getDaysRemaining(item);
@@ -1022,11 +1140,11 @@ export function ItemListPage() {
                         item.lunar_expiry_date !== item.expiry_date ? (
                           <>
                             <span className="text-xs text-muted-foreground block">
-                              {t("items.calendarSolar")}：{item.expiry_date}{" "}
+                              {t("items.calendarSolar")}: {item.expiry_date}{" "}
                               {formatLunarDate(item.expiry_date)}
                             </span>
                             <span className="text-xs text-muted-foreground block">
-                              {t("items.calendarLunar")}：
+                              {t("items.calendarLunar")}:{" "}
                               {item.lunar_expiry_date}{" "}
                               {formatLunarDate(item.lunar_expiry_date)}
                             </span>
@@ -1038,7 +1156,7 @@ export function ItemListPage() {
                         )}
                         {item.start_date && (
                           <span className="text-xs text-muted-foreground block">
-                            {t("items.startDate")}：{item.start_date}
+                            {t("items.startDate")}: {item.start_date}
                           </span>
                         )}
                       </div>

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle, Check, Copy, KeyRound } from "lucide-react";
 import { api } from "@/lib/api";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Skeleton } from "@/components/states";
 
 interface ApiKeyInfo {
   id: string;
@@ -144,20 +145,18 @@ export function ApiKeysTab() {
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="flex items-center gap-4 rounded-lg border bg-card px-4 py-3">
-          <div className="flex-1 space-y-2">
-            <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
-            <div className="h-3 w-1/4 animate-pulse rounded bg-muted" />
+        {Array.from({ length: 2 }, (_, i) => `apikey-skel-${i}`).map((k) => (
+          <div
+            key={k}
+            className="flex items-center gap-4 rounded-lg border bg-card px-4 py-3"
+          >
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-3 w-1/4" />
+            </div>
+            <Skeleton className="h-8 w-16 rounded-md" />
           </div>
-          <div className="h-8 w-16 animate-pulse rounded-md bg-muted" />
-        </div>
-        <div className="flex items-center gap-4 rounded-lg border bg-card px-4 py-3">
-          <div className="flex-1 space-y-2">
-            <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
-            <div className="h-3 w-1/4 animate-pulse rounded bg-muted" />
-          </div>
-          <div className="h-8 w-16 animate-pulse rounded-md bg-muted" />
-        </div>
+        ))}
       </div>
     );
   }

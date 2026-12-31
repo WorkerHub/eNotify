@@ -574,47 +574,49 @@ export function AdminUsersPage() {
                     </span>
                   </div>
                 </div>
-                {u.id !== currentUser?.id && (
-                  <div className="flex flex-wrap gap-2 pt-1 border-t">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleActive(u)}
-                      className="text-xs px-3 py-1.5 rounded bg-accent hover:bg-accent/70 transition-colors"
-                    >
-                      {u.is_active
-                        ? t("admin.deactivate")
-                        : t("admin.activate")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleChangeRole(u)}
-                      className="text-xs px-3 py-1.5 rounded bg-accent hover:bg-accent/70 transition-colors"
-                    >
-                      {t("admin.changeRole")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleImpersonate(u)}
-                      className="text-xs px-3 py-1.5 rounded bg-accent hover:bg-accent/70 transition-colors"
-                    >
-                      {t("admin.impersonate")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditUser(u)}
-                      className="text-xs px-3 py-1.5 rounded bg-accent hover:bg-accent/70 transition-colors"
-                    >
-                      {t("admin.editUser")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(u)}
-                      className="text-xs px-3 py-1.5 rounded bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors"
-                    >
-                      {t("common.delete")}
-                    </button>
-                  </div>
-                )}
+                <div className="flex flex-wrap gap-2 pt-2 border-t">
+                  <button
+                    type="button"
+                    onClick={() => openEditUser(u)}
+                    className="min-h-9 text-xs px-3 py-1.5 rounded-md bg-accent hover:bg-accent/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {t("admin.editUser")}
+                  </button>
+                  {u.id !== currentUser?.id && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(u)}
+                        className="min-h-9 text-xs px-3 py-1.5 rounded-md bg-accent hover:bg-accent/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {u.is_active
+                          ? t("admin.deactivate")
+                          : t("admin.activate")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleChangeRole(u)}
+                        className="min-h-9 text-xs px-3 py-1.5 rounded-md bg-accent hover:bg-accent/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {t("admin.changeRole")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleImpersonate(u)}
+                        className="min-h-9 text-xs px-3 py-1.5 rounded-md bg-accent hover:bg-accent/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {t("admin.impersonate")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(u)}
+                        className="min-h-9 text-xs px-3 py-1.5 rounded-md bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {t("common.delete")}
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             ))}
           </div>

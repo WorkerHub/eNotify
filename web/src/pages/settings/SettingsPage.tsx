@@ -8,6 +8,7 @@ import {
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
+  ChevronLeft,
   ChevronRight,
   DatabaseBackup,
   KeyRound,
@@ -180,7 +181,22 @@ export function SettingsPage() {
         </div>
       ) : (
         <div>
-          {!isMobile && (
+          {isMobile ? (
+            <div className="mb-4 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSearchParams({})}
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={t("common.back")}
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <h1 className="text-heading text-foreground">
+                {tabs.find((tab) => tab.id === activeTab)?.label ??
+                  t("settings.title")}
+              </h1>
+            </div>
+          ) : (
             <h1 className="text-heading text-foreground mb-6">
               {t("settings.title")}
             </h1>
@@ -189,24 +205,28 @@ export function SettingsPage() {
           {/* Tab bar - desktop only */}
           <div
             ref={tabBarRef}
+            role="tablist"
+            aria-label={t("settings.title")}
             className="relative hidden md:flex flex-wrap gap-1 border-b mb-6"
           >
             {tabs.map((tab) => (
               <button
                 key={tab.id}
+                role="tab"
+                aria-selected={activeTab === tab.id}
                 ref={(el) => {
                   tabRefs.current[tab.id] = el;
                 }}
                 type="button"
                 onClick={() => setTab(tab.id)}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-2 text-body-sm whitespace-nowrap transition-colors duration-(--duration-standard) ease-(--ease-standard) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                  "flex items-center gap-1.5 min-h-10 px-3 py-2 text-body-sm whitespace-nowrap transition-colors duration-(--duration-standard) ease-(--ease-standard) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                   activeTab === tab.id
                     ? "text-primary font-semibold"
                     : "text-muted-foreground font-medium hover:text-foreground",
                 )}
               >
-                {tab.icon}
+                <span aria-hidden="true">{tab.icon}</span>
                 {tab.label}
               </button>
             ))}

@@ -371,12 +371,12 @@ export function ItemNewPage() {
                         }}
                       >
                         <span className="font-medium">
-                          {t("items.kindRegular")}：
+                          {t("items.kindRegular")}:{" "}
                         </span>
                         {t("items.kindRegularTooltip")}
                         <br />
                         <span className="font-medium">
-                          {t("items.kindSubscription")}：
+                          {t("items.kindSubscription")}:{" "}
                         </span>
                         {t("items.kindSubscriptionTooltip")}
                       </div>
