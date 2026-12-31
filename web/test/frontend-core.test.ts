@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
 import { addPeriod, computeDerivedExpiry } from "@/lib/itemDates";
+import { solarToLunar } from "@/lib/lunar";
 import { describeBackupError } from "@/components/backup/describeBackupError";
 import en from "@/locales/en.json";
 import zh from "@/locales/zh.json";
@@ -68,6 +69,25 @@ describe("itemDates & computeDerivedExpiry", () => {
     expect(res?.solar).toBe("2027-01-10");
     expect(res?.lunar).not.toBeNull();
     expect(res?.lunar).not.toBe(res?.solar);
+  });
+
+  it("matches calibrated 2057-2100 Chinese New Year dates and guards pre-epoch Jan 1900", () => {
+    expect(solarToLunar(1900, 1, 15)).toBeNull();
+    expect(solarToLunar(2057, 2, 4)).toMatchObject({
+      lunarYear: 2057,
+      month: 1,
+      day: 1,
+    });
+    expect(solarToLunar(2067, 2, 14)).toMatchObject({
+      lunarYear: 2067,
+      month: 1,
+      day: 1,
+    });
+    expect(solarToLunar(2100, 2, 9)).toMatchObject({
+      lunarYear: 2100,
+      month: 1,
+      day: 1,
+    });
   });
 });
 

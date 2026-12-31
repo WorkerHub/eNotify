@@ -400,9 +400,41 @@ describe("session revocation floor & lunar bounds", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns null for dates before 1900-01-31 instead of indexing lunarInfo[-1]", () => {
+  it("returns null for dates before 1900-01-31 and matches calibrated 2052/2057-2100 lunar dates", () => {
     expect(solarToLunar(1900, 1, 15)).toBeNull();
     expect(solarToLunar(1900, 1, 31)).not.toBeNull();
+
+    // Verify calibrated 2057-2100 entries (previously corrupted / copy-pasted).
+    expect(solarToLunar(2057, 2, 4)).toMatchObject({
+      year: 2057,
+      month: 1,
+      day: 1,
+      isLeap: false,
+    });
+    expect(solarToLunar(2058, 1, 24)).toMatchObject({
+      year: 2058,
+      month: 1,
+      day: 1,
+      isLeap: false,
+    });
+    expect(solarToLunar(2067, 2, 14)).toMatchObject({
+      year: 2067,
+      month: 1,
+      day: 1,
+      isLeap: false,
+    });
+    expect(solarToLunar(2099, 1, 21)).toMatchObject({
+      year: 2099,
+      month: 1,
+      day: 1,
+      isLeap: false,
+    });
+    expect(solarToLunar(2100, 2, 9)).toMatchObject({
+      year: 2100,
+      month: 1,
+      day: 1,
+      isLeap: false,
+    });
   });
 });
 
