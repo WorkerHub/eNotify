@@ -45,7 +45,7 @@ jobs:
           KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
           TABLE_PREFIX: ${{ vars.TABLE_PREFIX }}
         run: |
-          node -e '
+          node <<'EOF'
             const fs = require("fs");
             const required = [
               "CLOUDFLARE_ACCOUNT_ID",
@@ -89,7 +89,7 @@ jobs:
               ['"D1_DATABASE_ID_PLACEHOLDER"', tomlString(process.env.D1_DATABASE_ID.trim())],
               ['"KV_NAMESPACE_ID_PLACEHOLDER"', tomlString(process.env.KV_NAMESPACE_ID.trim())],
               ['"TABLE_PREFIX_PLACEHOLDER"', tomlString(resolvedPrefix)],
-              ['"__APP_VERSION__"', tomlString(`\x27${appVersion}\x27`)],
+              ['"__APP_VERSION__"', tomlString(`'${appVersion}'`)],
             ];
             for (const [needle, value] of replacements) {
               if (!toml.includes(needle)) {
@@ -99,7 +99,7 @@ jobs:
               toml = toml.replaceAll(needle, value);
             }
             fs.writeFileSync("wrangler.toml", toml);
-          '
+          EOF
 
       - name: Write secrets file
         working-directory: worker
@@ -108,7 +108,7 @@ jobs:
           SETUP_SECRET: ${{ secrets.SETUP_SECRET }}
           WAKER_SIGNING_KEY: ${{ secrets.WAKER_SIGNING_KEY }}
         run: |
-          node -e '
+          node <<'EOF'
             const fs = require("fs");
             const jwtSecret = (process.env.JWT_SECRET || "").trim();
             const setupSecret = (process.env.SETUP_SECRET || "").trim();
@@ -176,7 +176,7 @@ jobs:
               JSON.stringify(secrets),
               { mode: 0o600 },
             );
-          '
+          EOF
 
       - name: Deploy Worker
         working-directory: worker
